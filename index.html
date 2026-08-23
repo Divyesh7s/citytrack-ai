@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CityTrack AI - Traffic Intelligence</title>
+
+  <!-- Google Fonts & Lucide Icons -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Leaflet CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- App Styles -->
+  <link rel="stylesheet" href="styles/main.css" />
+</head>
+<body>
+  <div class="app-layout">
+    
+    <!-- Left Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <i data-lucide="shield" class="brand-icon"></i>
+        <div>
+          <div class="brand-title">CityTrack AI</div>
+          <div class="brand-subtitle">AI Powered Traffic Intelligence</div>
+        </div>
+      </div>
+
+      <nav class="nav-menu">
+        <a href="#" class="nav-item active" data-view="dashboard">
+          <i data-lucide="layout-dashboard"></i> <span>Dashboard</span>
+        </a>
+        <a href="#" class="nav-item" data-view="cameras">
+          <i data-lucide="cctv"></i> <span>Live Cameras</span>
+        </a>
+        <a href="#" class="nav-item" data-view="tracking">
+          <i data-lucide="car"></i> <span>Vehicle Tracking</span>
+        </a>
+        <a href="#" class="nav-item" data-view="analytics">
+          <i data-lucide="bar-chart-3"></i> <span>Traffic Analytics</span>
+        </a>
+        <a href="#" class="nav-item" data-view="alerts">
+          <i data-lucide="bell"></i> <span>Alerts</span>
+        </a>
+        <a href="#" class="nav-item" data-view="network">
+          <i data-lucide="network"></i> <span>Camera Network</span>
+        </a>
+        <a href="#" class="nav-item" data-view="reports">
+          <i data-lucide="file-text"></i> <span>Reports</span>
+        </a>
+        <a href="#" class="nav-item" data-view="settings">
+          <i data-lucide="settings"></i> <span>System Settings</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <a href="#" class="nav-item logout">
+          <i data-lucide="log-out"></i> <span>Logout</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="main-wrapper">
+      
+      <!-- Top Header -->
+      <header class="top-header">
+        <div class="search-bar">
+          <i data-lucide="search"></i>
+          <input type="text" placeholder="Search anything..." />
+        </div>
+        <div class="header-actions">
+          <div class="status-indicator">
+            <span class="status-dot"></span> System Online
+          </div>
+          <div class="live-clock" id="live-clock">--:--:--</div>
+          <div class="user-profile">
+            <div class="avatar"><i data-lucide="user"></i></div>
+            <div class="user-meta">
+              <span class="user-name">Operator</span>
+              <span class="user-role">Traffic Control</span>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- 1. Dashboard View -->
+      <main class="content-body view-section" id="view-dashboard">
+        <div class="overview-header">
+          <div>
+            <h2>City Overview</h2>
+            <p>Real-time traffic monitor and analytics</p>
+          </div>
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-icon blue"><i data-lucide="cctv"></i></div>
+              <div class="kpi-info">
+                <span class="kpi-value">524</span>
+                <span class="kpi-label">Total Cameras</span>
+              </div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-icon purple"><i data-lucide="car"></i></div>
+              <div class="kpi-info">
+                <span class="kpi-value">1.2M</span>
+                <span class="kpi-label">Vehicles Today</span>
+              </div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-icon green"><i data-lucide="gauge"></i></div>
+              <div class="kpi-info">
+                <span class="kpi-value">42 km/h</span>
+                <span class="kpi-label">Avg. Speed</span>
+              </div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-icon orange"><i data-lucide="activity"></i></div>
+              <div class="kpi-info">
+                <span class="kpi-value">68%</span>
+                <span class="kpi-label">Traffic Density</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="middle-grid">
+          <div class="card map-container">
+            <div class="map-controls-overlay">
+              <select class="map-select">
+                <option>Live Traffic</option>
+                <option>Heatmap</option>
+              </select>
+            </div>
+            <div id="map"></div>
+            <div class="map-legend">
+              <span class="legend-title">Traffic Density</span>
+              <div><span class="dot green"></span> Low</div>
+              <div><span class="dot orange"></span> Medium</div>
+              <div><span class="dot red"></span> High</div>
+              <div><span class="dot purple"></span> Very High</div>
+            </div>
+          </div>
+
+          <div class="card alerts-panel">
+            <div class="card-header">
+              <h3>Recent Alerts</h3>
+              <a href="#" class="link-btn">View All</a>
+            </div>
+            <div class="alerts-list">
+              <div class="alert-item">
+                <div class="alert-thumb"><i data-lucide="truck"></i></div>
+                <div class="alert-info">
+                  <div class="alert-title">Blacklisted Vehicle</div>
+                  <div class="alert-sub">Camera: C-42 | 10:21 PM</div>
+                  <div class="alert-loc">Shahibaug, Ahmedabad</div>
+                </div>
+                <div class="alert-badge red">GJ01AB1234</div>
+              </div>
+              <div class="alert-item">
+                <div class="alert-thumb"><i data-lucide="car"></i></div>
+                <div class="alert-info">
+                  <div class="alert-title">Suspicious Route</div>
+                  <div class="alert-sub">Camera: C-18 | 09:56 PM</div>
+                  <div class="alert-loc">Multiple Restricted Zones</div>
+                </div>
+                <div class="alert-badge orange">GJ05CD5678</div>
+              </div>
+              <div class="alert-item">
+                <div class="alert-thumb"><i data-lucide="alert-triangle"></i></div>
+                <div class="alert-info">
+                  <div class="alert-title">Wrong Way Detected</div>
+                  <div class="alert-sub">Camera: C-07 | 09:41 PM</div>
+                  <div class="alert-loc">SG Highway</div>
+                </div>
+                <div class="alert-badge yellow">GJ03EF9012</div>
+              </div>
+              <div class="alert-item">
+                <div class="alert-thumb"><i data-lucide="activity"></i></div>
+                <div class="alert-info">
+                  <div class="alert-title">Traffic Congestion</div>
+                  <div class="alert-sub">Location: Prahladnagar</div>
+                  <div class="alert-loc">Density: 89%</div>
+                </div>
+                <div class="alert-badge blue">High Density</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bottom-grid">
+          <div class="card chart-card">
+            <div class="chart-header">
+              <div>
+                <span class="chart-title">Traffic Density</span>
+                <div class="chart-metric">68% <span class="badge red">High</span></div>
+              </div>
+              <span class="live-tag">Live</span>
+            </div>
+            <div class="chart-body">
+              <canvas id="densityChart"></canvas>
+            </div>
+          </div>
+
+          <div class="card chart-card">
+            <div class="chart-header">
+              <div>
+                <span class="chart-title">Average Speed</span>
+                <div class="chart-metric">42 <span class="unit">km/h</span></div>
+              </div>
+              <span class="live-tag">Live</span>
+            </div>
+            <div class="chart-body">
+              <canvas id="speedChart"></canvas>
+            </div>
+          </div>
+
+          <div class="card chart-card">
+            <div class="chart-header">
+              <div>
+                <span class="chart-title">Vehicle Count</span>
+                <div class="chart-metric">1,248 <span class="unit">Vehicles / Hr</span></div>
+              </div>
+              <span class="live-tag">Live</span>
+            </div>
+            <div class="chart-body">
+              <canvas id="countChart"></canvas>
+            </div>
+          </div>
+
+          <div class="card chart-card">
+            <div class="chart-header">
+              <span class="chart-title">Traffic Distribution</span>
+              <a href="#" class="link-btn">View All Alerts</a>
+            </div>
+            <div class="donut-wrapper">
+              <div class="donut-chart-container">
+                <canvas id="distributionChart"></canvas>
+                <div class="donut-center-text">
+                  <span>1.2M</span>
+                  <small>Total</small>
+                </div>
+              </div>
+              <div class="donut-legend">
+                <div><span class="dot green"></span> Cars <b>62%</b></div>
+                <div><span class="dot blue"></span> Bikes <b>25%</b></div>
+                <div><span class="dot orange"></span> Trucks <b>8%</b></div>
+                <div><span class="dot purple"></span> Buses <b>5%</b></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <!-- 2. Live Cameras View -->
+      <section class="content-body view-section hidden" id="view-cameras">
+        <div class="section-top-bar">
+          <div class="view-title">
+            <i data-lucide="menu"></i>
+            <h2>Live Cameras</h2>
+          </div>
+          <div class="filter-controls">
+            <select class="custom-select"><option>All Zones</option></select>
+            <select class="custom-select"><option>All Cameras</option></select>
+          </div>
+        </div>
+        <div class="camera-grid">
+          <div class="camera-feed-card"><div class="feed-placeholder"><span class="cam-badge">C-01 SG Highway</span><span class="live-dot-pulse">Live</span></div></div>
+          <div class="camera-feed-card"><div class="feed-placeholder"><span class="cam-badge">C-02 Prahladnagar</span><span class="live-dot-pulse">Live</span></div></div>
+          <div class="camera-feed-card"><div class="feed-placeholder"><span class="cam-badge">C-03 Shivranjani</span><span class="live-dot-pulse">Live</span></div></div>
+          <div class="camera-feed-card"><div class="feed-placeholder"><span class="cam-badge">C-04 Satellite</span><span class="live-dot-pulse">Live</span></div></div>
+          <div class="camera-feed-card"><div class="feed-placeholder"><span class="cam-badge">C-05 Bopal</span><span class="live-dot-pulse">Live</span></div></div>
+          <div class="camera-feed-card"><div class="feed-placeholder"><span class="cam-badge">C-06 Vastrapur</span><span class="live-dot-pulse">Live</span></div></div>
+          <div class="camera-feed-card"><div class="feed-placeholder"><span class="cam-badge">C-07 Iscon Cross Road</span><span class="live-dot-pulse">Live</span></div></div>
+          <div class="camera-feed-card"><div class="feed-placeholder"><span class="cam-badge">C-08 Naroda Road</span><span class="live-dot-pulse">Live</span></div></div>
+          <div class="camera-feed-card"><div class="feed-placeholder"><span class="cam-badge">C-09 Maninagar</span><span class="live-dot-pulse">Live</span></div></div>
+        </div>
+      </section>
+
+      <!-- 3. Vehicle Tracking View -->
+      <section class="content-body view-section hidden" id="view-tracking">
+        <div class="section-top-bar">
+          <div class="view-title"><i data-lucide="menu"></i> <h2>Vehicle Tracking</h2></div>
+          <div class="tracking-search-box">
+            <input type="text" placeholder="Enter License Plate Number" value="GJ01AB1234" />
+            <button class="btn-primary">Search</button>
+          </div>
+        </div>
+        <div class="tracking-layout">
+          <div class="card vehicle-profile-card">
+            <h4>Vehicle Details</h4>
+            <div class="vehicle-plate">GJ01AB1234</div>
+            <div class="vehicle-type">White Hyundai Creta</div>
+            <div class="vehicle-img-placeholder"><i data-lucide="car"></i></div>
+            <div class="meta-row"><span>First Seen</span> <b>10 May 2025, 08:15 AM</b></div>
+            <div class="meta-row"><span>Last Seen</span> <b>10 May 2025, 10:21 PM</b></div>
+            <div class="meta-row"><span>Total Journey Time</span> <b>2h 06m</b></div>
+          </div>
+          <div class="tracking-main-content">
+            <div class="card tracking-map" id="trackingMap"></div>
+            <div class="card tracking-table-card">
+              <table class="data-table">
+                <thead>
+                  <tr><th>#</th><th>Time</th><th>Camera</th><th>Location</th><th>Event</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td>1</td><td>10 May 08:15 AM</td><td>C-12</td><td>Vastrapur</td><td><span class="tag-status">Entry</span></td></tr>
+                  <tr><td>2</td><td>10 May 08:42 AM</td><td>C-18</td><td>Prahladnagar</td><td><span class="tag-status">In Transit</span></td></tr>
+                  <tr><td>3</td><td>10 May 09:17 AM</td><td>C-27</td><td>Ellisbridge</td><td><span class="tag-status">In Transit</span></td></tr>
+                  <tr><td>4</td><td>10 May 09:56 AM</td><td>C-33</td><td>Kalupur</td><td><span class="tag-status">In Transit</span></td></tr>
+                  <tr><td>5</td><td>10 May 10:21 PM</td><td>C-42</td><td>Shahibaug</td><td><span class="tag-status">Exit</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Traffic Analytics View -->
+      <section class="content-body view-section hidden" id="view-analytics">
+        <div class="section-top-bar">
+          <div class="view-title"><i data-lucide="menu"></i> <h2>Traffic Analytics</h2></div>
+          <div class="filter-controls">
+            <select class="custom-select"><option>Today</option><option>Last 7 Days</option></select>
+            <select class="custom-select"><option>All Zones</option></select>
+          </div>
+        </div>
+
+        <div class="kpi-grid full-width">
+          <div class="kpi-card">
+            <div class="kpi-info">
+              <span class="kpi-label">Total Vehicles</span>
+              <span class="kpi-value">1.2M</span>
+              <small class="kpi-delta green">+12.5% vs yesterday</small>
+            </div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-info">
+              <span class="kpi-label">Average Speed</span>
+              <span class="kpi-value">42 km/h</span>
+              <small class="kpi-delta green">+8.2% vs yesterday</small>
+            </div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-info">
+              <span class="kpi-label">Traffic Density</span>
+              <span class="kpi-value">68%</span>
+              <small class="kpi-delta red">+15.3% vs yesterday</small>
+            </div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-info">
+              <span class="kpi-label">Congestion Level</span>
+              <span class="kpi-value">High</span>
+              <small class="kpi-delta orange">More than usual</small>
+            </div>
+          </div>
+        </div>
+
+        <div class="analytics-charts-grid">
+          <div class="card analytics-large-chart">
+            <div class="chart-header">
+              <span class="chart-title">Traffic Flow Trend</span>
+              <div class="chart-legend-dots">
+                <span><span class="dot purple"></span> Vehicles</span>
+                <span><span class="dot blue"></span> Average Speed</span>
+              </div>
+            </div>
+            <div class="chart-canvas-container">
+              <canvas id="flowTrendChart"></canvas>
+            </div>
+          </div>
+
+          <div class="card analytics-donut-chart">
+            <div class="chart-header">
+              <span class="chart-title">Vehicle Distribution</span>
+            </div>
+            <div class="donut-wrapper vertical">
+              <div class="donut-chart-container">
+                <canvas id="analyticsDistChart"></canvas>
+                <div class="donut-center-text">
+                  <span>1.2M</span>
+                  <small>Total</small>
+                </div>
+              </div>
+              <div class="donut-legend horizontal">
+                <div><span class="dot green"></span> Cars <b>62%</b></div>
+                <div><span class="dot blue"></span> Bikes <b>25%</b></div>
+                <div><span class="dot orange"></span> Trucks <b>8%</b></div>
+                <div><span class="dot purple"></span> Buses <b>5%</b></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. Alerts View -->
+      <section class="content-body view-section hidden" id="view-alerts">
+        <div class="section-top-bar">
+          <div class="view-title"><i data-lucide="menu"></i> <h2>Alerts</h2></div>
+          <div class="filter-controls">
+            <select class="custom-select"><option>All Types</option></select>
+            <select class="custom-select"><option>All Severity</option></select>
+          </div>
+        </div>
+        <div class="card alerts-table-card">
+          <table class="data-table">
+            <thead>
+              <tr><th>Time</th><th>Type</th><th>License Plate</th><th>Location</th><th>Camera</th><th>Severity</th><th>Status</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>10:21 PM</td><td>Blacklisted Vehicle</td><td><b>GJ01AB1234</b></td><td>Shahibaug</td><td>C-42</td><td><span class="alert-badge red">Critical</span></td><td><span class="status-badge orange">New</span></td></tr>
+              <tr><td>09:56 PM</td><td>Suspicious Route</td><td><b>GJ05CD5678</b></td><td>Kalupur</td><td>C-33</td><td><span class="alert-badge orange">High</span></td><td><span class="status-badge orange">New</span></td></tr>
+              <tr><td>09:41 PM</td><td>Wrong Way Detected</td><td><b>GJ03EF9012</b></td><td>SG Highway</td><td>C-07</td><td><span class="alert-badge yellow">Medium</span></td><td><span class="status-badge blue">Acknowledged</span></td></tr>
+              <tr><td>09:32 PM</td><td>Traffic Congestion</td><td>High Density</td><td>Prahladnagar</td><td>C-21</td><td><span class="alert-badge yellow">Medium</span></td><td><span class="status-badge orange">New</span></td></tr>
+              <tr><td>09:15 PM</td><td>Stopped Vehicle</td><td><b>GJ02HL7788</b></td><td>Vastrapur</td><td>C-12</td><td><span class="alert-badge green">Low</span></td><td><span class="status-badge green">Resolved</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 6. Camera Network View -->
+      <section class="content-body view-section hidden" id="view-network">
+        <div class="section-top-bar">
+          <div class="view-title"><i data-lucide="menu"></i> <h2>Camera Network</h2></div>
+          <div class="filter-controls">
+            <select class="custom-select"><option>All Cameras</option></select>
+          </div>
+        </div>
+        <div class="network-layout">
+          <div class="network-sidebar">
+            <div class="card">
+              <div class="meta-row"><span>Total Cameras</span> <b>524</b></div>
+              <div class="meta-row"><span class="status-dot green"></span> <span>Online</span> <b>487</b></div>
+              <div class="meta-row"><span class="status-dot red"></span> <span>Offline</span> <b>37</b></div>
+              <div class="meta-row"><span class="status-dot orange"></span> <span>Maintenance</span> <b>0</b></div>
+            </div>
+            <div class="card stream-preview-card">
+              <div class="card-header">
+                <span><b>C-42 Shahibaug</b></span>
+                <span class="status-badge green">Online</span>
+              </div>
+              <div class="feed-placeholder stream-box">
+                <i data-lucide="video"></i>
+                <span class="streaming-label"><i data-lucide="radio"></i> Streaming</span>
+              </div>
+            </div>
+          </div>
+          <div class="card network-map-container">
+            <div id="networkMap"></div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+
+  <!-- App Stylesheets -->
+  <link rel="stylesheet" href="styles/main.css" />
+  <link rel="stylesheet" href="styles/sidebar.css" />
+  <link rel="stylesheet" href="styles/header.css" />
+  <link rel="stylesheet" href="styles/components.css" />
+
+  <!-- App Scripts -->
+   <script src="scripts/mockData.js"></script>
+  <script src="scripts/charts.js"></script>
+  <script src="scripts/map.js"></script>
+  <script src="scripts/app.js"></script>
+</body>
+</html>
