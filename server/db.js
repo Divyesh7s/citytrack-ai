@@ -1,0 +1,140 @@
+import mongoose from 'mongoose';
+import dotenv from 'dotenv';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+import { KPI } from './models/KPI.js';
+import { Alert } from './models/Alert.js';
+import { Camera } from './models/Camera.js';
+import { VehicleProfile } from './models/VehicleProfile.js';
+import { VehicleTracking } from './models/VehicleTracking.js';
+import { Analytics } from './models/Analytics.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+dotenv.config({ path: path.join(__dirname, '.env') });
+
+let isConnected = false;
+
+export async function connectDB() {
+  const uri = process.env.MONGODB_URI;
+  if (!uri || uri.includes('admin:citytrack123@cluster0.mongodb.net')) {
+    console.log('ℹ️  MongoDB Atlas: Default URI detected. Provide your actual Atlas cluster URI in server/.env when ready.');
+  }
+
+  if (!uri) {
+    console.warn('⚠️  MONGODB_URI not found in server/.env. Running with local fallback store.');
+    return false;
+  }
+
+  try {
+    console.log('⏳ Attempting connection to MongoDB Atlas...');
+    await mongoose.connect(uri, {
+      serverSelectionTimeoutMS: 5000,
+    });
+    isConnected = true;
+    console.log('✅ Connected to MongoDB Atlas successfully!');
+
+    // Seed database if empty
+    await seedDatabaseIfEmpty();
+    return true;
+  } catch (err) {
+    console.warn(`ℹ️  MongoDB Atlas connection attempt finished (${err.message}). Running with resilient fallback.`);
+    isConnected = false;
+    return false;
+  }
+}
+
+export function isDbConnected() {
+  return isConnected && mongoose.connection.readyState === 1;
+}
+
+export async function seedDatabaseIfEmpty() {
+  try {
+    // 1. Seed KPIs
+    const kpiCount = await KPI.countDocuments();
+    if (kpiCount === 0) {
+      await KPI.create({
+        cameras: 524,
+        vehicles: "1.2M",
+        speed: "42 km/h",
+        density: "68%",
+        rawVehicleCount: 1248920,
+      });
+      console.log('🌱 Seeded initial KPIs to MongoDB Atlas');
+    }
+
+    // 2. Seed Alerts
+    const alertCount = await Alert.countDocuments();
+    if (alertCount === 0) {
+      await Alert.insertMany([
+        { id: 1, time: "10:21 PM", type: "Blacklisted Vehicle", plate: "GJ01AB1234", location: "Shahibaug, Ahmedabad", camera: "C-42", severity: "Critical", status: "New" },
+        { id: 2, time: "09:56 PM", type: "Suspicious Route", plate: "GJ05CD5678", location: "Multiple Restricted Zones", camera: "C-18", severity: "High", status: "New" },
+        { id: 3, time: "09:41 PM", type: "Wrong Way Detected", plate: "GJ03EF9012", location: "SG Highway", camera: "C-07", severity: "Medium", status: "Acknowledged" },
+        { id: 4, time: "09:32 PM", type: "Traffic Congestion", plate: "High Density", location: "Prahladnagar", camera: "C-21", severity: "Medium", status: "New" }
+      ]);
+      console.log('🌱 Seeded initial Alerts to MongoDB Atlas');
+    }
+
+    // 3. Seed Cameras
+    const cameraCount = await Camera.countDocuments();
+    if (cameraCount === 0) {
+      await Camera.insertMany([
+        { cameraId: "C-01", name: "C-01 SG Highway", status: "Online", coords: [23.0450, 72.5200], condition: "Fluid", color: "#0D9488" },
+        { cameraId: "C-02", name: "C-02 Prahladnagar", status: "Online", coords: [23.0120, 72.5100], condition: "Fluid", color: "#0D9488" },
+        { cameraId: "C-03", name: "C-03 Shivranjani", status: "Online", coords: [23.0250, 72.5300], condition: "Fluid", color: "#0D9488" },
+        { cameraId: "C-04", name: "C-04 Satellite", status: "Online", coords: [23.0300, 72.5150], condition: "Fluid", color: "#0D9488" },
+        { cameraId: "C-05", name: "C-05 Bopal", status: "Online", coords: [23.0350, 72.4700], condition: "Fluid", color: "#0D9488" },
+        { cameraId: "C-06", name: "C-06 Vastrapur", status: "Online", coords: [23.0350, 72.5300], condition: "Moderate", color: "#D97706" },
+        { cameraId: "C-07", name: "C-07 Iscon Cross Road", status: "Online", coords: [23.0280, 72.5050], condition: "Fluid", color: "#0D9488" },
+        { cameraId: "C-08", name: "C-08 Naroda Road", status: "Online", coords: [23.0700, 72.6300], condition: "Fluid", color: "#0D9488" },
+        { cameraId: "C-09", name: "C-09 Maninagar", status: "Online", coords: [22.9970, 72.6000], condition: "Fluid", color: "#0D9488" },
+        { cameraId: "C-42", name: "C-42 Shahibaug", status: "Online", coords: [23.0600, 72.5900], condition: "Congested", color: "#E11D48" },
+      ]);
+      console.log('🌱 Seeded initial Cameras to MongoDB Atlas');
+    }
+
+    // 4. Seed Vehicle Profiles & Blacklist
+    const profileCount = await VehicleProfile.countDocuments();
+    if (profileCount === 0) {
+      await VehicleProfile.insertMany([
+        { plate: "GJ01AB1234", model: "White Hyundai Creta", type: "car", firstSeen: "10 May, 08:15 AM", lastSeen: "10 May, 10:21 PM", isBlacklisted: true, blacklistReason: "Stolen Vehicle Report #8492" },
+        { plate: "GJ05CD5678", model: "Black Honda City", type: "car", firstSeen: "10 May, 07:30 AM", lastSeen: "10 May, 09:56 PM", isBlacklisted: false },
+        { plate: "GJ03EF9012", model: "Red Maruti Swift", type: "car", firstSeen: "10 May, 09:00 AM", lastSeen: "10 May, 09:41 PM", isBlacklisted: false },
+        { plate: "MH12DE3456", model: "Grey Toyota Fortuner", type: "truck", firstSeen: "09 May, 11:00 PM", lastSeen: "10 May, 04:30 AM", isBlacklisted: true, blacklistReason: "Wanted in Case #1029" },
+      ]);
+      console.log('🌱 Seeded initial Vehicle Profiles to MongoDB Atlas');
+    }
+
+    // 5. Seed Vehicle Tracking History
+    const trackingCount = await VehicleTracking.countDocuments();
+    if (trackingCount === 0) {
+      await VehicleTracking.insertMany([
+        { id: 1, plate: "GJ01AB1234", time: "10 May 08:15 AM", camera: "C-12", location: "Vastrapur", event: "Entry", vehicleType: "car" },
+        { id: 2, plate: "GJ01AB1234", time: "10 May 08:42 AM", camera: "C-18", location: "Prahladnagar", event: "In Transit", vehicleType: "car" },
+        { id: 3, plate: "GJ01AB1234", time: "10 May 09:17 AM", camera: "C-27", location: "Ellisbridge", event: "In Transit", vehicleType: "car" },
+        { id: 4, plate: "GJ01AB1234", time: "10 May 09:56 AM", camera: "C-33", location: "Kalupur", event: "In Transit", vehicleType: "car" },
+        { id: 5, plate: "GJ01AB1234", time: "10 May 10:21 PM", camera: "C-42", location: "Shahibaug", event: "Exit", vehicleType: "car" },
+      ]);
+      console.log('🌱 Seeded initial Vehicle Tracking to MongoDB Atlas');
+    }
+
+    // 6. Seed Analytics
+    const analyticsCount = await Analytics.countDocuments();
+    if (analyticsCount === 0) {
+      await Analytics.create({
+        trafficDensityTrend: [20, 15, 30, 75, 60, 55, 85, 70, 68],
+        speedTrend: [65, 70, 60, 35, 45, 50, 30, 40, 42],
+        vehicleCountTrend: [400, 200, 500, 1500, 1100, 1000, 1800, 1400, 1248],
+        vehicleDistribution: {
+          labels: ["Cars", "Bikes", "Trucks", "Buses"],
+          percentages: [62, 25, 8, 5],
+        },
+      });
+      console.log('🌱 Seeded initial Analytics to MongoDB Atlas');
+    }
+  } catch (seedErr) {
+    console.error('Error during database seeding:', seedErr.message);
+  }
+}
