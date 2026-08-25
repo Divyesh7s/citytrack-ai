@@ -1,12 +1,20 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { mockData } from '../data/mockData';
+import { fetchAlerts } from '../services/api';
 
 export default function AlertsView() {
   const [filter, setFilter] = useState('ALL');
+  const [alertsList, setAlertsList] = useState(mockData.alerts);
+
+  useEffect(() => {
+    fetchAlerts(filter).then((data) => {
+      if (data) setAlertsList(data);
+    });
+  }, [filter]);
 
   const filteredAlerts = filter === 'ALL' 
-    ? mockData.alerts 
-    : mockData.alerts.filter(a => a.severity === filter);
+    ? alertsList 
+    : alertsList.filter(a => a.severity.toLowerCase() === filter.toLowerCase());
 
   return (
     <section className="content-body">

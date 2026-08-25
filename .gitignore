@@ -1,7 +1,16 @@
 # Dependencies
 node_modules/
+server/node_modules/
+server/uploads/
 /.pnp
 .pnp.js
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+*.pt
 
 # Testing
 /coverage
