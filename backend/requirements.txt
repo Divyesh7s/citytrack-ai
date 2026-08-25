@@ -1,0 +1,14 @@
+# CityTrack AI - AI Pipeline Dependencies
+# Install: pip install -r requirements.txt
+
+# AI/ML Pipeline
+ultralytics>=8.3.0          # YOLOv8 for vehicle + plate detection
+easyocr>=1.7.0              # OCR for license plate text recognition
+opencv-python-headless>=4.8.0  # Image processing (headless for server use)
+
+# Core
+numpy>=1.26.0
+Pillow>=10.0.0
+
+# Testing
+pytest>=7.0.0
