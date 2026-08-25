@@ -4,7 +4,7 @@ import {
   BarChart3, Bell, Network, FileText, Settings, LogOut 
 } from 'lucide-react';
 
-export default function Sidebar({ activeView, setActiveView }) {
+export default function Sidebar({ activeView, setActiveView, onLogout }) {
   const menuItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'cameras', label: 'Live Cameras', icon: Video },
@@ -40,7 +40,11 @@ export default function Sidebar({ activeView, setActiveView }) {
       </nav>
 
       <div className="sidebar-footer">
-        <button className="nav-item logout">
+        <button 
+          className="nav-item logout" 
+          onClick={onLogout}
+          title="Sign out of system"
+        >
           <LogOut size={18} />
           <span>Logout</span>
         </button>

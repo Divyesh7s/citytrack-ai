@@ -2,9 +2,115 @@
 
 const API_BASE = '/api';
 
+// Token and User session management
+export function getStoredToken() {
+  try {
+    return localStorage.getItem('citytrack_token');
+  } catch {
+    return null;
+  }
+}
+
+export function getStoredUser() {
+  try {
+    const raw = localStorage.getItem('citytrack_user');
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setAuthSession(token, user) {
+  try {
+    if (token) localStorage.setItem('citytrack_token', token);
+    if (user) localStorage.setItem('citytrack_user', JSON.stringify(user));
+  } catch (err) {
+    console.error('Failed to save auth session:', err);
+  }
+}
+
+export function clearAuthSession() {
+  try {
+    localStorage.removeItem('citytrack_token');
+    localStorage.removeItem('citytrack_user');
+  } catch (err) {
+    console.error('Failed to clear auth session:', err);
+  }
+}
+
+function getAuthHeaders() {
+  const token = getStoredToken();
+  const headers = { 'Content-Type': 'application/json' };
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  return headers;
+}
+
+// ----------------------------------------------------
+// Authentication Methods
+// ----------------------------------------------------
+export async function loginUser(email, password) {
+  const res = await fetch(`${API_BASE}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  });
+
+  const data = await res.json();
+  if (!res.ok || !data.success) {
+    throw new Error(data.error || 'Login failed');
+  }
+
+  setAuthSession(data.token, data.user);
+  return data.user;
+}
+
+export async function signupUser(name, email, password, role = 'Traffic Operator') {
+  const res = await fetch(`${API_BASE}/auth/signup`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, email, password, role }),
+  });
+
+  const data = await res.json();
+  if (!res.ok || !data.success) {
+    throw new Error(data.error || 'Sign up failed');
+  }
+
+  setAuthSession(data.token, data.user);
+  return data.user;
+}
+
+export async function fetchCurrentUser() {
+  const token = getStoredToken();
+  if (!token) return null;
+
+  try {
+    const res = await fetch(`${API_BASE}/auth/me`, {
+      headers: getAuthHeaders(),
+    });
+    if (!res.ok) {
+      clearAuthSession();
+      return null;
+    }
+    const data = await res.json();
+    return data.user;
+  } catch {
+    return getStoredUser();
+  }
+}
+
+export function logoutUser() {
+  clearAuthSession();
+}
+
+// ----------------------------------------------------
+// Application Data Endpoints
+// ----------------------------------------------------
 export async function fetchKPIs() {
   try {
-    const res = await fetch(`${API_BASE}/kpis`);
+    const res = await fetch(`${API_BASE}/kpis`, { headers: getAuthHeaders() });
     if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
     const data = await res.json();
     return data.data;
@@ -16,7 +122,7 @@ export async function fetchKPIs() {
 
 export async function fetchAlerts(severity = 'ALL') {
   try {
-    const res = await fetch(`${API_BASE}/alerts?severity=${severity}`);
+    const res = await fetch(`${API_BASE}/alerts?severity=${severity}`, { headers: getAuthHeaders() });
     if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
     const data = await res.json();
     return data.data;
@@ -28,7 +134,7 @@ export async function fetchAlerts(severity = 'ALL') {
 
 export async function fetchCameras() {
   try {
-    const res = await fetch(`${API_BASE}/cameras`);
+    const res = await fetch(`${API_BASE}/cameras`, { headers: getAuthHeaders() });
     if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
     const data = await res.json();
     return data.data;
@@ -40,7 +146,7 @@ export async function fetchCameras() {
 
 export async function fetchTracking(query = 'GJ01AB1234') {
   try {
-    const res = await fetch(`${API_BASE}/tracking?query=${encodeURIComponent(query)}`);
+    const res = await fetch(`${API_BASE}/tracking?query=${encodeURIComponent(query)}`, { headers: getAuthHeaders() });
     if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
     const data = await res.json();
     return data.data;
@@ -52,7 +158,7 @@ export async function fetchTracking(query = 'GJ01AB1234') {
 
 export async function fetchAnalytics() {
   try {
-    const res = await fetch(`${API_BASE}/analytics`);
+    const res = await fetch(`${API_BASE}/analytics`, { headers: getAuthHeaders() });
     if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
     const data = await res.json();
     return data.data;

@@ -1,7 +1,32 @@
 // In-memory data store with live state management for CityTrack AI
+import { hashPassword } from './auth.js';
 
 class CityTrackStore {
   constructor() {
+    const opPass = hashPassword('password123');
+    const adminPass = hashPassword('admin123');
+
+    this.users = [
+      {
+        id: 'u-1',
+        name: 'Traffic Operator',
+        email: 'operator@citytrack.ai',
+        passwordHash: opPass.hash,
+        salt: opPass.salt,
+        role: 'Traffic Operator',
+        createdAt: new Date().toISOString(),
+      },
+      {
+        id: 'u-2',
+        name: 'Chief Administrator',
+        email: 'admin@citytrack.ai',
+        passwordHash: adminPass.hash,
+        salt: adminPass.salt,
+        role: 'Admin',
+        createdAt: new Date().toISOString(),
+      },
+    ];
+
     this.kpis = {
       cameras: 524,
       vehicles: "1.2M",
@@ -118,6 +143,27 @@ class CityTrackStore {
         percentages: [62, 25, 8, 5],
       },
     };
+  }
+
+  findUserByEmail(email) {
+    if (!email) return null;
+    return this.users.find((u) => u.email.toLowerCase() === email.toLowerCase().trim());
+  }
+
+  createUser(userData) {
+    const { name, email, password, role = 'Traffic Operator' } = userData;
+    const { hash, salt } = hashPassword(password);
+    const newUser = {
+      id: `u-${Date.now()}`,
+      name: name.trim(),
+      email: email.toLowerCase().trim(),
+      passwordHash: hash,
+      salt: salt,
+      role: role || 'Traffic Operator',
+      createdAt: new Date().toISOString(),
+    };
+    this.users.push(newUser);
+    return newUser;
   }
 
   getKPIs() {

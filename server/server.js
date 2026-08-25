@@ -13,12 +13,14 @@ import { Camera } from './models/Camera.js';
 import { VehicleProfile } from './models/VehicleProfile.js';
 import { VehicleTracking } from './models/VehicleTracking.js';
 import { Analytics } from './models/Analytics.js';
+import { User } from './models/User.js';
+import { hashPassword, verifyPassword, generateToken, verifyToken } from './auth.js';
 import { store } from './store.js';
-
-dotenv.config();
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+dotenv.config({ path: path.join(__dirname, '.env') });
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -44,6 +46,198 @@ const upload = multer({ storage });
 app.use(cors());
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
+
+// ----------------------------------------------------
+// Authentication Endpoints
+// ----------------------------------------------------
+app.post('/api/auth/signup', async (req, res) => {
+  try {
+    const { name, email, password, role = 'Traffic Operator' } = req.body;
+
+    if (!name || !email || !password) {
+      return res.status(400).json({
+        success: false,
+        error: 'Please provide name, email, and password.',
+      });
+    }
+
+    if (password.length < 6) {
+      return res.status(400).json({
+        success: false,
+        error: 'Password must be at least 6 characters long.',
+      });
+    }
+
+    const cleanEmail = email.toLowerCase().trim();
+
+    // Check if user already exists
+    if (isDbConnected()) {
+      const existing = await User.findOne({ email: cleanEmail });
+      if (existing) {
+        return res.status(400).json({
+          success: false,
+          error: 'An account with this email address already exists.',
+        });
+      }
+
+      const { hash, salt } = hashPassword(password);
+      const user = await User.create({
+        name: name.trim(),
+        email: cleanEmail,
+        passwordHash: hash,
+        salt,
+        role: role || 'Traffic Operator',
+      });
+
+      const token = generateToken({ id: user._id.toString(), email: user.email, role: user.role, name: user.name });
+
+      return res.status(201).json({
+        success: true,
+        message: 'Account created successfully.',
+        token,
+        user: {
+          id: user._id,
+          name: user.name,
+          email: user.email,
+          role: user.role,
+        },
+      });
+    } else {
+      const existing = store.findUserByEmail(cleanEmail);
+      if (existing) {
+        return res.status(400).json({
+          success: false,
+          error: 'An account with this email address already exists.',
+        });
+      }
+
+      const user = store.createUser({ name, email: cleanEmail, password, role });
+      const token = generateToken({ id: user.id, email: user.email, role: user.role, name: user.name });
+
+      return res.status(201).json({
+        success: true,
+        message: 'Account created successfully (local store).',
+        token,
+        user: {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          role: user.role,
+        },
+      });
+    }
+  } catch (err) {
+    console.error('Error in /api/auth/signup:', err);
+    res.status(500).json({ success: false, error: err.message || 'Signup failed' });
+  }
+});
+
+app.post('/api/auth/login', async (req, res) => {
+  try {
+    const { email, password } = req.body;
+
+    if (!email || !password) {
+      return res.status(400).json({
+        success: false,
+        error: 'Please provide both email and password.',
+      });
+    }
+
+    const cleanEmail = email.toLowerCase().trim();
+
+    if (isDbConnected()) {
+      const user = await User.findOne({ email: cleanEmail });
+      if (!user) {
+        return res.status(401).json({
+          success: false,
+          error: 'Invalid email address or password.',
+        });
+      }
+
+      const isValid = verifyPassword(password, user.salt, user.passwordHash);
+      if (!isValid) {
+        return res.status(401).json({
+          success: false,
+          error: 'Invalid email address or password.',
+        });
+      }
+
+      user.lastLogin = new Date();
+      await user.save();
+
+      const token = generateToken({ id: user._id.toString(), email: user.email, role: user.role, name: user.name });
+
+      return res.json({
+        success: true,
+        message: 'Login successful.',
+        token,
+        user: {
+          id: user._id,
+          name: user.name,
+          email: user.email,
+          role: user.role,
+        },
+      });
+    } else {
+      const user = store.findUserByEmail(cleanEmail);
+      if (!user) {
+        return res.status(401).json({
+          success: false,
+          error: 'Invalid email address or password.',
+        });
+      }
+
+      const isValid = verifyPassword(password, user.salt, user.passwordHash);
+      if (!isValid) {
+        return res.status(401).json({
+          success: false,
+          error: 'Invalid email address or password.',
+        });
+      }
+
+      const token = generateToken({ id: user.id, email: user.email, role: user.role, name: user.name });
+
+      return res.json({
+        success: true,
+        message: 'Login successful (local store).',
+        token,
+        user: {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          role: user.role,
+        },
+      });
+    }
+  } catch (err) {
+    console.error('Error in /api/auth/login:', err);
+    res.status(500).json({ success: false, error: err.message || 'Login failed' });
+  }
+});
+
+app.get('/api/auth/me', async (req, res) => {
+  const authHeader = req.headers.authorization;
+  const token = authHeader && authHeader.startsWith('Bearer ') ? authHeader.substring(7) : null;
+
+  if (!token) {
+    return res.status(401).json({ success: false, error: 'Unauthorized: No token provided' });
+  }
+
+  const payload = verifyToken(token);
+  if (!payload) {
+    return res.status(401).json({ success: false, error: 'Unauthorized: Invalid or expired token' });
+  }
+
+  return res.json({
+    success: true,
+    user: {
+      id: payload.id,
+      name: payload.name,
+      email: payload.email,
+      role: payload.role,
+    },
+  });
+});
 
 // ----------------------------------------------------
 // Health Check Endpoint

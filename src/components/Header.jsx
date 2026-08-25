@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Search, User } from 'lucide-react';
 
-export default function Header() {
+export default function Header({ user }) {
   const [time, setTime] = useState('');
 
   useEffect(() => {
@@ -25,8 +25,8 @@ export default function Header() {
         <div className="user-profile">
           <div className="avatar"><User size={16} /></div>
           <div className="user-meta">
-            <span className="user-name">Operator</span>
-            <span className="user-role">Traffic Control</span>
+            <span className="user-name">{user?.name || 'Operator'}</span>
+            <span className="user-role">{user?.role || 'Traffic Control'}</span>
           </div>
         </div>
       </div>

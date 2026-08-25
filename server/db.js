@@ -9,6 +9,8 @@ import { Camera } from './models/Camera.js';
 import { VehicleProfile } from './models/VehicleProfile.js';
 import { VehicleTracking } from './models/VehicleTracking.js';
 import { Analytics } from './models/Analytics.js';
+import { User } from './models/User.js';
+import { hashPassword } from './auth.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -52,7 +54,32 @@ export function isDbConnected() {
 
 export async function seedDatabaseIfEmpty() {
   try {
-    // 1. Seed KPIs
+    // 1. Seed Users (Demo Accounts)
+    const userCount = await User.countDocuments();
+    if (userCount === 0) {
+      const opPass = hashPassword('password123');
+      const adminPass = hashPassword('admin123');
+
+      await User.insertMany([
+        {
+          name: 'Traffic Operator',
+          email: 'operator@citytrack.ai',
+          passwordHash: opPass.hash,
+          salt: opPass.salt,
+          role: 'Traffic Operator',
+        },
+        {
+          name: 'Chief Administrator',
+          email: 'admin@citytrack.ai',
+          passwordHash: adminPass.hash,
+          salt: adminPass.salt,
+          role: 'Admin',
+        },
+      ]);
+      console.log('🌱 Seeded default demo users to MongoDB Atlas (operator@citytrack.ai / admin@citytrack.ai)');
+    }
+
+    // 2. Seed KPIs
     const kpiCount = await KPI.countDocuments();
     if (kpiCount === 0) {
       await KPI.create({
@@ -65,7 +92,7 @@ export async function seedDatabaseIfEmpty() {
       console.log('🌱 Seeded initial KPIs to MongoDB Atlas');
     }
 
-    // 2. Seed Alerts
+    // 3. Seed Alerts
     const alertCount = await Alert.countDocuments();
     if (alertCount === 0) {
       await Alert.insertMany([
@@ -77,7 +104,7 @@ export async function seedDatabaseIfEmpty() {
       console.log('🌱 Seeded initial Alerts to MongoDB Atlas');
     }
 
-    // 3. Seed Cameras
+    // 4. Seed Cameras
     const cameraCount = await Camera.countDocuments();
     if (cameraCount === 0) {
       await Camera.insertMany([
@@ -95,7 +122,7 @@ export async function seedDatabaseIfEmpty() {
       console.log('🌱 Seeded initial Cameras to MongoDB Atlas');
     }
 
-    // 4. Seed Vehicle Profiles & Blacklist
+    // 5. Seed Vehicle Profiles & Blacklist
     const profileCount = await VehicleProfile.countDocuments();
     if (profileCount === 0) {
       await VehicleProfile.insertMany([
@@ -107,7 +134,7 @@ export async function seedDatabaseIfEmpty() {
       console.log('🌱 Seeded initial Vehicle Profiles to MongoDB Atlas');
     }
 
-    // 5. Seed Vehicle Tracking History
+    // 6. Seed Vehicle Tracking History
     const trackingCount = await VehicleTracking.countDocuments();
     if (trackingCount === 0) {
       await VehicleTracking.insertMany([
@@ -120,7 +147,7 @@ export async function seedDatabaseIfEmpty() {
       console.log('🌱 Seeded initial Vehicle Tracking to MongoDB Atlas');
     }
 
-    // 6. Seed Analytics
+    // 7. Seed Analytics
     const analyticsCount = await Analytics.countDocuments();
     if (analyticsCount === 0) {
       await Analytics.create({

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Sidebar from './components/Sidebar';
 import Header from './components/Header';
 import DashboardView from './views/DashboardView';
@@ -7,9 +7,28 @@ import VehicleTrackingView from './views/VehicleTrackingView';
 import TrafficAnalyticsView from './views/TrafficAnalyticsView';
 import AlertsView from './views/AlertsView';
 import CameraNetworkView from './views/CameraNetworkView';
+import AuthView from './views/AuthView';
+import { getStoredUser, fetchCurrentUser, logoutUser } from './services/api';
 
 export default function App() {
+  const [currentUser, setCurrentUser] = useState(() => getStoredUser());
   const [activeView, setActiveView] = useState('dashboard');
+  const [isInitializing, setIsInitializing] = useState(true);
+
+  useEffect(() => {
+    // Validate stored token and fetch updated profile on launch
+    fetchCurrentUser().then((user) => {
+      if (user) {
+        setCurrentUser(user);
+      }
+      setIsInitializing(false);
+    });
+  }, []);
+
+  const handleLogout = () => {
+    logoutUser();
+    setCurrentUser(null);
+  };
 
   const renderView = () => {
     switch (activeView) {
@@ -23,11 +42,20 @@ export default function App() {
     }
   };
 
+  // If not authenticated, render Auth View (Login / Sign Up)
+  if (!currentUser && !isInitializing) {
+    return <AuthView onAuthSuccess={(user) => setCurrentUser(user)} />;
+  }
+
   return (
     <div className="app-layout">
-      <Sidebar activeView={activeView} setActiveView={setActiveView} />
+      <Sidebar 
+        activeView={activeView} 
+        setActiveView={setActiveView} 
+        onLogout={handleLogout} 
+      />
       <div className="main-wrapper">
-        <Header />
+        <Header user={currentUser} />
         {renderView()}
       </div>
     </div>
