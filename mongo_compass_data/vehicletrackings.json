@@ -1,0 +1,57 @@
+[
+  {
+    "id": 1,
+    "plate": "GJ01AB1234",
+    "time": "10 May 08:15 AM",
+    "camera": "C-12",
+    "location": "Vastrapur",
+    "event": "Entry",
+    "vehicleType": "car",
+    "confidence": 0.95,
+    "createdAt": "2026-08-27T14:14:48.694Z"
+  },
+  {
+    "id": 2,
+    "plate": "GJ01AB1234",
+    "time": "10 May 08:42 AM",
+    "camera": "C-18",
+    "location": "Prahladnagar",
+    "event": "In Transit",
+    "vehicleType": "car",
+    "confidence": 0.92,
+    "createdAt": "2026-08-27T14:14:48.694Z"
+  },
+  {
+    "id": 3,
+    "plate": "GJ01AB1234",
+    "time": "10 May 09:17 AM",
+    "camera": "C-27",
+    "location": "Ellisbridge",
+    "event": "In Transit",
+    "vehicleType": "car",
+    "confidence": 0.88,
+    "createdAt": "2026-08-27T14:14:48.694Z"
+  },
+  {
+    "id": 4,
+    "plate": "GJ01AB1234",
+    "time": "10 May 09:56 AM",
+    "camera": "C-33",
+    "location": "Kalupur",
+    "event": "In Transit",
+    "vehicleType": "car",
+    "confidence": 0.91,
+    "createdAt": "2026-08-27T14:14:48.694Z"
+  },
+  {
+    "id": 5,
+    "plate": "GJ01AB1234",
+    "time": "10 May 10:21 PM",
+    "camera": "C-42",
+    "location": "Shahibaug",
+    "event": "Exit",
+    "vehicleType": "car",
+    "confidence": 0.94,
+    "createdAt": "2026-08-27T14:14:48.694Z"
+  }
+]

@@ -1,0 +1,42 @@
+[
+  {
+    "plate": "GJ01AB1234",
+    "model": "White Hyundai Creta",
+    "type": "car",
+    "firstSeen": "10 May, 08:15 AM",
+    "lastSeen": "10 May, 10:21 PM",
+    "isBlacklisted": true,
+    "blacklistReason": "Stolen Vehicle Report #8492",
+    "updatedAt": "2026-08-27T14:14:48.694Z"
+  },
+  {
+    "plate": "GJ05CD5678",
+    "model": "Black Honda City",
+    "type": "car",
+    "firstSeen": "10 May, 07:30 AM",
+    "lastSeen": "10 May, 09:56 PM",
+    "isBlacklisted": false,
+    "blacklistReason": "",
+    "updatedAt": "2026-08-27T14:14:48.694Z"
+  },
+  {
+    "plate": "GJ03EF9012",
+    "model": "Red Maruti Swift",
+    "type": "car",
+    "firstSeen": "10 May, 09:00 AM",
+    "lastSeen": "10 May, 09:41 PM",
+    "isBlacklisted": false,
+    "blacklistReason": "",
+    "updatedAt": "2026-08-27T14:14:48.694Z"
+  },
+  {
+    "plate": "MH12DE3456",
+    "model": "Grey Toyota Fortuner",
+    "type": "truck",
+    "firstSeen": "09 May, 11:00 PM",
+    "lastSeen": "10 May, 04:30 AM",
+    "isBlacklisted": true,
+    "blacklistReason": "Wanted in Case #1029",
+    "updatedAt": "2026-08-27T14:14:48.694Z"
+  }
+]

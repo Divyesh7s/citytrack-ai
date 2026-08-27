@@ -1,0 +1,52 @@
+[
+  {
+    "trafficDensityTrend": [
+      20,
+      15,
+      30,
+      75,
+      60,
+      55,
+      85,
+      70,
+      68
+    ],
+    "speedTrend": [
+      65,
+      70,
+      60,
+      35,
+      45,
+      50,
+      30,
+      40,
+      42
+    ],
+    "vehicleCountTrend": [
+      400,
+      200,
+      500,
+      1500,
+      1100,
+      1000,
+      1800,
+      1400,
+      1248
+    ],
+    "vehicleDistribution": {
+      "labels": [
+        "Cars",
+        "Bikes",
+        "Trucks",
+        "Buses"
+      ],
+      "percentages": [
+        62,
+        25,
+        8,
+        5
+      ]
+    },
+    "updatedAt": "2026-08-27T14:14:48.694Z"
+  }
+]

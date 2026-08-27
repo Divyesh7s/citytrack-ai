@@ -1,0 +1,132 @@
+[
+  {
+    "cameraId": "C-01",
+    "name": "C-01 SG Highway",
+    "status": "Online",
+    "coords": [
+      23.045,
+      72.52
+    ],
+    "condition": "Fluid",
+    "color": "#0D9488",
+    "zone": "SG Highway",
+    "lastActive": "2026-08-27T14:14:48.694Z"
+  },
+  {
+    "cameraId": "C-02",
+    "name": "C-02 Prahladnagar",
+    "status": "Online",
+    "coords": [
+      23.012,
+      72.51
+    ],
+    "condition": "Fluid",
+    "color": "#0D9488",
+    "zone": "Prahladnagar",
+    "lastActive": "2026-08-27T14:14:48.694Z"
+  },
+  {
+    "cameraId": "C-03",
+    "name": "C-03 Shivranjani",
+    "status": "Online",
+    "coords": [
+      23.025,
+      72.53
+    ],
+    "condition": "Fluid",
+    "color": "#0D9488",
+    "zone": "Shivranjani",
+    "lastActive": "2026-08-27T14:14:48.694Z"
+  },
+  {
+    "cameraId": "C-04",
+    "name": "C-04 Satellite",
+    "status": "Online",
+    "coords": [
+      23.03,
+      72.515
+    ],
+    "condition": "Fluid",
+    "color": "#0D9488",
+    "zone": "Satellite",
+    "lastActive": "2026-08-27T14:14:48.694Z"
+  },
+  {
+    "cameraId": "C-05",
+    "name": "C-05 Bopal",
+    "status": "Online",
+    "coords": [
+      23.035,
+      72.47
+    ],
+    "condition": "Fluid",
+    "color": "#0D9488",
+    "zone": "Bopal",
+    "lastActive": "2026-08-27T14:14:48.694Z"
+  },
+  {
+    "cameraId": "C-06",
+    "name": "C-06 Vastrapur",
+    "status": "Online",
+    "coords": [
+      23.035,
+      72.53
+    ],
+    "condition": "Moderate",
+    "color": "#D97706",
+    "zone": "Vastrapur",
+    "lastActive": "2026-08-27T14:14:48.694Z"
+  },
+  {
+    "cameraId": "C-07",
+    "name": "C-07 Iscon Cross Road",
+    "status": "Online",
+    "coords": [
+      23.028,
+      72.505
+    ],
+    "condition": "Fluid",
+    "color": "#0D9488",
+    "zone": "Iscon",
+    "lastActive": "2026-08-27T14:14:48.694Z"
+  },
+  {
+    "cameraId": "C-08",
+    "name": "C-08 Naroda Road",
+    "status": "Online",
+    "coords": [
+      23.07,
+      72.63
+    ],
+    "condition": "Fluid",
+    "color": "#0D9488",
+    "zone": "Naroda",
+    "lastActive": "2026-08-27T14:14:48.694Z"
+  },
+  {
+    "cameraId": "C-09",
+    "name": "C-09 Maninagar",
+    "status": "Online",
+    "coords": [
+      22.997,
+      72.6
+    ],
+    "condition": "Fluid",
+    "color": "#0D9488",
+    "zone": "Maninagar",
+    "lastActive": "2026-08-27T14:14:48.694Z"
+  },
+  {
+    "cameraId": "C-42",
+    "name": "C-42 Shahibaug",
+    "status": "Online",
+    "coords": [
+      23.06,
+      72.59
+    ],
+    "condition": "Congested",
+    "color": "#E11D48",
+    "zone": "Shahibaug",
+    "lastActive": "2026-08-27T14:14:48.694Z"
+  }
+]

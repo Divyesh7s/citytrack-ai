@@ -1,0 +1,26 @@
+[
+  {
+    "name": "Traffic Operator",
+    "email": "operator@citytrack.ai",
+    "passwordHash": "e182b575dacb3c94e3ef4a0b327defa7da036cc596c1fe33272be58dd87440943403b540b3c5cdb232eae0833f30dd09d1e9bc32b2b155a23bffa15cc215e399",
+    "salt": "0e7cb7034c2a5578b8f5a07313172983",
+    "role": "Traffic Operator",
+    "createdAt": "2026-08-27T14:14:48.693Z"
+  },
+  {
+    "name": "Chief Administrator",
+    "email": "admin@citytrack.ai",
+    "passwordHash": "1077d5a6ee9905557c48ed7642971cb647b1faf85848bfb724a397209768859aaeabc475775405278263858b8f856c7b83398d295e32a1e3080c535ac65b815f",
+    "salt": "7686c4948d946012eedd409c69205b34",
+    "role": "Admin",
+    "createdAt": "2026-08-27T14:14:48.694Z"
+  },
+  {
+    "name": "Ved Chaudhary",
+    "email": "ved@citytrack.ai",
+    "passwordHash": "1d276f4082efe396591545f8b8a4c2e71a4219a55b5f26d4035f16c43a323265e3700687fa662363fdc60974c2134ba69302b22daf8c7a1ad8a7413a2bd2cca6",
+    "salt": "1f7e52e25a684549e25aef9003c2ea0c",
+    "role": "Admin",
+    "createdAt": "2026-08-27T14:14:48.694Z"
+  }
+]

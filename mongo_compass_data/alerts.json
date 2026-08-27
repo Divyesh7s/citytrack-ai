@@ -1,0 +1,46 @@
+[
+  {
+    "id": 1,
+    "time": "10:21 PM",
+    "type": "Blacklisted Vehicle",
+    "plate": "GJ01AB1234",
+    "location": "Shahibaug, Ahmedabad",
+    "camera": "C-42",
+    "severity": "Critical",
+    "status": "New",
+    "createdAt": "2026-08-27T14:14:48.694Z"
+  },
+  {
+    "id": 2,
+    "time": "09:56 PM",
+    "type": "Suspicious Route",
+    "plate": "GJ05CD5678",
+    "location": "Multiple Restricted Zones",
+    "camera": "C-18",
+    "severity": "High",
+    "status": "New",
+    "createdAt": "2026-08-27T14:14:48.694Z"
+  },
+  {
+    "id": 3,
+    "time": "09:41 PM",
+    "type": "Wrong Way Detected",
+    "plate": "GJ03EF9012",
+    "location": "SG Highway",
+    "camera": "C-07",
+    "severity": "Medium",
+    "status": "Acknowledged",
+    "createdAt": "2026-08-27T14:14:48.694Z"
+  },
+  {
+    "id": 4,
+    "time": "09:32 PM",
+    "type": "Traffic Congestion",
+    "plate": "High Density",
+    "location": "Prahladnagar",
+    "camera": "C-21",
+    "severity": "Medium",
+    "status": "New",
+    "createdAt": "2026-08-27T14:14:48.694Z"
+  }
+]
