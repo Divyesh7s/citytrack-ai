@@ -634,6 +634,7 @@ app.post('/api/process-frame', upload.single('image'), async (req, res) => {
       camera_id,
       count: detections.length,
       detections,
+      annotated_image: aiResponse.annotated_image,
       processing_time_sec: aiResponse.processing_time_sec,
       ingested: detections.length,
       database: isDbConnected() ? 'persisted-mongodb-atlas' : 'persisted-local',
