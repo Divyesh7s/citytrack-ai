@@ -1,8 +1,10 @@
 """
 CityTrack AI — OCR Engine
 
-License plate text recognition using EasyOCR with Indian plate-specific
+License plate text recognition using PaddleOCR with Indian plate-specific
 post-processing and format validation.
+
+Owner: Sanket (ANPR + OCR)
 """
 
 import re
@@ -17,19 +19,34 @@ from .preprocessing import PlatePreprocessor
 
 class PlateOCR:
     """
-    License plate OCR engine built on EasyOCR.
+    License plate OCR engine built on PaddleOCR (PP-OCR text detection +
+    recognition, with angle classification for slightly rotated plates).
 
     Features:
-    - Dual-mode preprocessing (full pipeline + EasyOCR-optimized)
+    - Multi-candidate recognition (raw crop + two OpenCV-preprocessed variants),
+      best candidate picked by format-validity then confidence
     - Indian plate format validation (XX-00-XX-0000)
-    - Common character misread correction (O↔0, I↔1, B↔8, etc.)
+    - Common character misread correction (O<->0, I<->1, B<->8, etc.)
     - Confidence scoring combining detection + OCR scores
+
+    Public interface is intentionally identical to the previous EasyOCR-based
+    engine (read_plate / extract_plate_info / same class constants) so the
+    rest of the pipeline (pipeline.py) does not need any changes.
     """
 
-    # Indian plate regex pattern
-    # Format: 2 letters (state) + 2 digits (district) + 1-2 letters (series) + 4 digits (number)
-    # Examples: GJ01AB1234, MH12DE5678, DL4CAF1234
-    INDIAN_PLATE_PATTERN = re.compile(r"^[A-Z]{2}\d{1,2}[A-Z]{1,3}\d{4}$")
+    # Indian plate regex pattern, with capture groups so extract_plate_info
+    # can read the actual district/series split the regex engine found
+    # (greedy \d{1,2} naturally handles both 1- and 2-digit districts
+    # correctly) instead of assuming fixed character positions.
+    # Format: 2 letters (state) + 1-2 digits (district) + 1-3 letters (series) + 4 digits (number)
+    # Examples: GJ01AB1234, MH12DE5678, DL1CAB1234
+    INDIAN_PLATE_PATTERN = re.compile(r"^([A-Z]{2})(\d{1,2})([A-Z]{1,3})(\d{4})$")
+
+    # BH-series ("Bharat Series") plates use a completely different format:
+    # YY BH #### X, e.g. "22BH1234A" — recognized separately so the
+    # standard-format correction logic doesn't try to force these into
+    # the wrong template and mangle them further.
+    BH_SERIES_PATTERN = re.compile(r"^\d{2}BH\d{4}[A-Z]$")
 
     # Relaxed pattern for partial matches
     INDIAN_PLATE_RELAXED = re.compile(r"[A-Z]{2}\d{1,2}[A-Z]{1,3}\d{3,4}")
@@ -64,18 +81,41 @@ class PlateOCR:
         },
     }
 
-    def __init__(self, gpu: bool = False):
+    # Characters PaddleOCR is allowed to "believe" — anything else in raw
+    # output is almost certainly noise (dashes, IND text, watermark text, etc.)
+    _ALLOWED_CHARS = set(string.ascii_uppercase + string.digits)
+
+    def __init__(self, gpu: bool = False, lang: str = "en"):
         """
         Initialize the OCR engine.
 
         Args:
-            gpu: Whether to use GPU acceleration for EasyOCR.
+            gpu: Whether to use GPU acceleration for PaddleOCR.
                  Set False for CPU-only environments.
+            lang: PaddleOCR language model to load. Indian plates are
+                  Latin-script/numeric only, so the English recognition
+                  model is sufficient and fastest.
         """
         # Lazy import to avoid slow startup if not needed
-        import easyocr
+        import paddleocr
 
-        self.reader = easyocr.Reader(["en"], gpu=gpu, verbose=False)
+        # PaddleOCR's constructor kwargs have changed names across releases
+        # (use_gpu -> device in 3.x). Try the modern signature first and
+        # fall back to the legacy one so this works across environments.
+        try:
+            self.reader = paddleocr.PaddleOCR(
+                use_angle_cls=True,
+                lang=lang,
+                use_gpu=gpu,
+                show_log=False,
+            )
+        except TypeError:
+            self.reader = paddleocr.PaddleOCR(
+                use_angle_cls=True,
+                lang=lang,
+                show_log=False,
+            )
+
         self.preprocessor = PlatePreprocessor()
         self._initialized = True
 
@@ -95,19 +135,24 @@ class PlateOCR:
         if plate_crop is None or plate_crop.size == 0:
             return "", 0.0
 
-        # Try multiple preprocessing approaches and pick the best result
+        # Try multiple preprocessing approaches and pick the best result.
+        # Different real-world conditions (glare, dirt, low light, angle)
+        # respond better to different preprocessing, so we run several
+        # cheap variants and let format-validity + confidence decide.
         candidates = []
 
-        # Approach 1: EasyOCR-optimized preprocessing
+        # Approach 1: Light preprocessing (CLAHE + light denoise, still BGR-ish)
+        # — closest to what the recognition model was trained on.
         try:
-            preprocessed_light = self.preprocessor.preprocess_for_easyocr(plate_crop)
+            preprocessed_light = self.preprocessor.preprocess_light(plate_crop)
             text, conf = self._run_ocr(preprocessed_light)
             if text:
                 candidates.append((text, conf))
         except Exception:
             pass
 
-        # Approach 2: Full preprocessing pipeline
+        # Approach 2: Full preprocessing pipeline (adaptive threshold + deskew)
+        # — helps on heavily shadowed / low-contrast plates.
         try:
             preprocessed_full = self.preprocessor.preprocess(plate_crop)
             text, conf = self._run_ocr(preprocessed_full)
@@ -116,7 +161,8 @@ class PlateOCR:
         except Exception:
             pass
 
-        # Approach 3: Raw image (EasyOCR's internal preprocessing may handle it)
+        # Approach 3: Raw crop — PaddleOCR's own internal normalization
+        # sometimes does better without our preprocessing "helping".
         try:
             text, conf = self._run_ocr(plate_crop)
             if text:
@@ -132,7 +178,7 @@ class PlateOCR:
         for text, conf in candidates:
             cleaned = self._clean_raw_text(text)
             corrected = self._correct_indian_plate(cleaned)
-            is_valid = bool(self.INDIAN_PLATE_PATTERN.match(corrected))
+            is_valid = self._validate_plate(corrected)
 
             # Boost confidence for valid format matches
             adjusted_conf = conf * 1.1 if is_valid else conf
@@ -146,38 +192,123 @@ class PlateOCR:
 
     def _run_ocr(self, image: np.ndarray) -> tuple[str, float]:
         """
-        Run EasyOCR on a preprocessed image.
+        Run PaddleOCR on a preprocessed image.
 
         Returns:
             Tuple of (raw_text, confidence). Empty string and 0.0 if nothing detected.
         """
-        results = self.reader.readtext(
-            image,
-            allowlist=string.ascii_uppercase + string.digits + " ",
-            paragraph=False,
-            min_size=10,
-            text_threshold=0.3,
-            low_text=0.3,
-        )
+        image = self._ensure_bgr(image)
 
-        if not results:
+        # cls=True runs the angle classifier so slightly rotated plate
+        # crops (from wide camera angles) still get read right-side-up.
+        raw_result = self.reader.ocr(image, cls=True)
+
+        if not raw_result or raw_result[0] is None:
             return "", 0.0
 
-        # Concatenate all detected text segments
-        # Sort by x-coordinate (left to right reading order)
-        results.sort(key=lambda r: r[0][0][0])
+        lines = raw_result[0]
+        if not lines:
+            return "", 0.0
 
-        full_text = ""
-        total_conf = 0.0
-        count = 0
+        # Order fragments in proper reading order: top row(s) first, then
+        # left-to-right within each row. Plain x-sorting breaks on
+        # two-line plates — very common on Indian two-wheelers, where the
+        # detector finds one box for "OD33" and another for "N9333"
+        # stacked vertically. Sorting those by x alone interleaves their
+        # characters into garbage instead of reading row-by-row.
+        ordered_lines = self._order_lines_reading_order(lines)
 
-        for bbox, text, conf in results:
-            full_text += text
-            total_conf += conf
-            count += 1
+        texts = []
+        confs = []
+        for box, (text, conf) in ordered_lines:
+            # Drop anything that isn't alphanumeric before it pollutes the
+            # concatenated string (PaddleOCR occasionally reads border/
+            # watermark artifacts as stray punctuation).
+            filtered = "".join(ch for ch in text.upper() if ch in self._ALLOWED_CHARS)
+            if not filtered:
+                continue
+            texts.append(filtered)
+            confs.append(float(conf))
 
-        avg_conf = total_conf / count if count > 0 else 0.0
-        return full_text.strip(), avg_conf
+        if not texts:
+            return "", 0.0
+
+        full_text = "".join(texts).strip()
+        avg_conf = sum(confs) / len(confs) if confs else 0.0
+        return full_text, avg_conf
+
+    def _order_lines_reading_order(self, lines: list) -> list:
+        """
+        Order PaddleOCR text-box results into proper reading order,
+        handling both single-line and stacked two-line plates.
+
+        Indian two-wheeler plates are almost always printed as two rows
+        (e.g. "OD33" / "N9333"), which the text detector returns as two
+        separate boxes. Cars are almost always single-line. This groups
+        boxes into rows by vertical (y) position first, then sorts
+        left-to-right within each row, then orders rows top-to-bottom.
+
+        Args:
+            lines: PaddleOCR result list of [box, (text, conf)], where
+                   box is 4 (x, y) corner points.
+
+        Returns:
+            The same items, reordered into reading order.
+        """
+        if len(lines) <= 1:
+            return lines
+
+        def y_center(line):
+            box = line[0]
+            return sum(pt[1] for pt in box) / len(box)
+
+        def x_left(line):
+            box = line[0]
+            return min(pt[0] for pt in box)
+
+        def box_height(line):
+            box = line[0]
+            ys = [pt[1] for pt in box]
+            return max(ys) - min(ys)
+
+        # Sort by vertical position first as a starting point for grouping.
+        by_y = sorted(lines, key=y_center)
+
+        avg_height = sum(box_height(l) for l in by_y) / len(by_y)
+        row_threshold = max(avg_height * 0.6, 1.0)
+
+        rows = []
+        current_row = [by_y[0]]
+        current_y = y_center(by_y[0])
+
+        for line in by_y[1:]:
+            ly = y_center(line)
+            if abs(ly - current_y) <= row_threshold:
+                # Same row as the previous fragment(s)
+                current_row.append(line)
+            else:
+                rows.append(current_row)
+                current_row = [line]
+            current_y = ly
+
+        rows.append(current_row)
+
+        # Within each row, order left-to-right; rows themselves are
+        # already top-to-bottom from the y-sort above.
+        ordered = []
+        for row in rows:
+            row.sort(key=x_left)
+            ordered.extend(row)
+
+        return ordered
+
+    def _ensure_bgr(self, image: np.ndarray) -> np.ndarray:
+        """PaddleOCR expects a 3-channel image; upconvert grayscale/binary crops."""
+        if image.ndim == 2:
+            return cv2.cvtColor(image, cv2.COLOR_GRAY2BGR)
+        if image.ndim == 3 and image.shape[2] == 1:
+            return cv2.cvtColor(image, cv2.COLOR_GRAY2BGR)
+        return image
 
     def _clean_raw_text(self, text: str) -> str:
         """
@@ -186,85 +317,118 @@ class PlateOCR:
         # Remove everything except alphanumeric
         cleaned = re.sub(r"[^A-Za-z0-9]", "", text)
         cleaned = cleaned.upper()
-        
+
         # Valid Indian state codes list
         states_pattern = r"(AN|AP|AR|AS|BR|CG|CH|DD|DL|DN|GA|GJ|HP|HR|JH|JK|KA|KL|LA|LD|MH|ML|MN|MP|MZ|NL|OD|OR|PB|PY|RJ|SK|TG|TN|TR|TS|UA|UK|UP|WB)"
-        
+
         # Strip common HSRP vertical prefix noise (IND, JND, 1ND, ND, IC, JC, 1C, I, etc.)
         # only if it is prepended to a valid state code.
         cleaned = re.sub(r"^(IND|JND|1ND|ND|IIND|IC|JC|1C|I|J|1)(?=" + states_pattern + r")", "", cleaned)
-        
+
         # General backup cleanup for other formats
         cleaned = re.sub(r"^(I|J|1)*ND", "", cleaned)
-        
+
         return cleaned
 
     def _correct_indian_plate(self, text: str) -> str:
         """
         Apply position-based character correction for Indian plate format.
 
-        Indian plate format: XX 00 XX 0000
-        Positions:  [0:2] = letters (state code)
-                    [2:4] = digits (district)
-                    [4:5] or [4:6] = letters (series)
-                    remaining = digits (number)
+        Indian plate format: XX 00 XX 0000 (district code can legitimately
+        be 1 or 2 digits depending on the RTO, e.g. "DL1CAB1234" is valid
+        with a single-digit district).
 
-        Corrects characters based on whether a position should be
-        a letter or a digit.
+        IMPORTANT: if the raw OCR text already parses as a valid plate
+        (standard format or BH-series), we trust it as-is and skip
+        correction entirely. Blindly forcing "positions 2-3 must be
+        digits" corrupts real plates with a 1-digit district code — e.g.
+        "DL1ZC5678" (already valid) was getting force-converted into
+        "DL12C5678" because the 'Z' at position 3 happens to be in the
+        OCR digit-confusion map. Only apply corrections when the text
+        genuinely doesn't validate on its own.
         """
         if len(text) < 6:
             return text
 
-        result = list(text)
+        if self.INDIAN_PLATE_PATTERN.match(text) or self.BH_SERIES_PATTERN.match(text):
+            return text
 
-        # Positions 0-1: Must be letters (state code)
-        for i in range(min(2, len(result))):
-            if result[i] in self.CHAR_CORRECTIONS["letter"]:
-                result[i] = self.CHAR_CORRECTIONS["letter"][result[i]]
+        n = len(text)
+        best_candidate = text
 
-        # Positions 2-3: Must be digits (district code)
-        for i in range(2, min(4, len(result))):
-            if result[i] in self.CHAR_CORRECTIONS["digit"]:
-                result[i] = self.CHAR_CORRECTIONS["digit"][result[i]]
+        # Try 2-digit district first (far more common in practice), then
+        # fall back to 1-digit district. Stop at the first segmentation
+        # that produces a valid plate.
+        for district_len in (2, 1):
+            series_len = n - 2 - district_len - 4
+            if series_len < 1 or series_len > 3:
+                continue
 
-        # Find where digits start at the end (last 4 should be digits)
-        # Work backwards to find the letter-digit boundary
-        if len(result) >= 8:
-            # Standard format: XX00XX0000 (10 chars) or XX00X0000 (9 chars)
-            # Last 4 characters must be digits
-            for i in range(len(result) - 4, len(result)):
-                if result[i] in self.CHAR_CORRECTIONS["digit"]:
-                    result[i] = self.CHAR_CORRECTIONS["digit"][result[i]]
+            result = list(text)
 
-            # Middle section (after district, before number) must be letters
-            for i in range(4, len(result) - 4):
+            # Positions 0-1: state code, must be letters
+            for i in range(2):
                 if result[i] in self.CHAR_CORRECTIONS["letter"]:
                     result[i] = self.CHAR_CORRECTIONS["letter"][result[i]]
 
-        return "".join(result)
+            # District code: must be digits
+            for i in range(2, 2 + district_len):
+                if result[i] in self.CHAR_CORRECTIONS["digit"]:
+                    result[i] = self.CHAR_CORRECTIONS["digit"][result[i]]
+
+            # Series: must be letters
+            for i in range(2 + district_len, 2 + district_len + series_len):
+                if result[i] in self.CHAR_CORRECTIONS["letter"]:
+                    result[i] = self.CHAR_CORRECTIONS["letter"][result[i]]
+
+            # Number: last 4 characters, must be digits
+            for i in range(n - 4, n):
+                if result[i] in self.CHAR_CORRECTIONS["digit"]:
+                    result[i] = self.CHAR_CORRECTIONS["digit"][result[i]]
+
+            candidate = "".join(result)
+            if self.INDIAN_PLATE_PATTERN.match(candidate):
+                best_candidate = candidate
+                break
+
+        return best_candidate
 
     def _validate_plate(self, text: str) -> bool:
-        """Check if text matches Indian plate format."""
-        return bool(self.INDIAN_PLATE_PATTERN.match(text))
+        """Check if text matches a recognized Indian plate format (standard or BH-series)."""
+        return bool(self.INDIAN_PLATE_PATTERN.match(text) or self.BH_SERIES_PATTERN.match(text))
 
     def extract_plate_info(self, plate_text: str) -> dict:
         """
         Parse a validated Indian plate number into its components.
 
         Args:
-            plate_text: A valid Indian plate string like 'GJ01AB1234'.
+            plate_text: A valid plate string, either standard format
+                        ('GJ01AB1234') or BH-series ('22BH1234A').
 
         Returns:
             Dictionary with parsed components, or empty dict if invalid.
         """
+        bh_match = self.BH_SERIES_PATTERN.match(plate_text)
+        if bh_match:
+            return {
+                "format": "bh_series",
+                "year_code": plate_text[:2],
+                "series": "BH",
+                "number": plate_text[4:8],
+                "suffix": plate_text[8:],
+                "full": plate_text,
+            }
+
         match = self.INDIAN_PLATE_PATTERN.match(plate_text)
         if not match:
             return {}
 
+        state_code, district_code, series, number = match.groups()
         return {
-            "state_code": plate_text[:2],
-            "district_code": plate_text[2:4],
-            "series": plate_text[4:-4],
-            "number": plate_text[-4:],
+            "format": "standard",
+            "state_code": state_code,
+            "district_code": district_code,
+            "series": series,
+            "number": number,
             "full": plate_text,
         }
