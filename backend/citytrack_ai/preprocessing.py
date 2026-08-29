@@ -80,16 +80,18 @@ class PlatePreprocessor:
 
         return padded
 
-    def preprocess_for_easyocr(self, plate_crop: np.ndarray) -> np.ndarray:
+    def preprocess_light(self, plate_crop: np.ndarray) -> np.ndarray:
         """
-        Lighter preprocessing pipeline optimized for EasyOCR.
-        EasyOCR has its own internal preprocessing, so we do less here.
+        Lighter preprocessing pipeline for deep-learning OCR engines
+        (PaddleOCR / EasyOCR), which have their own internal normalization
+        and generally do better on lightly-enhanced images than on hard
+        binarized ones.
 
         Args:
             plate_crop: BGR image of the cropped license plate.
 
         Returns:
-            Enhanced BGR image ready for EasyOCR.
+            Enhanced BGR image ready for OCR.
         """
         if plate_crop is None or plate_crop.size == 0:
             raise ValueError("Empty plate crop provided")
@@ -113,16 +115,50 @@ class PlatePreprocessor:
 
         return padded
 
+    def preprocess_for_easyocr(self, plate_crop: np.ndarray) -> np.ndarray:
+        """Deprecated alias for :meth:`preprocess_light`, kept for backward
+        compatibility with older callers/tests."""
+        return self.preprocess_light(plate_crop)
+
     def _resize_to_height(self, image: np.ndarray) -> np.ndarray:
-        """Resize image to target height while maintaining aspect ratio."""
+        """
+        Resize image to target height while maintaining aspect ratio.
+
+        For very small source crops (e.g. distant/low-res traffic footage,
+        where a plate might only be 20-30px tall), scaling straight to the
+        normal target_height under-upscales relative to how much detail
+        the recognition model needs. In that case we scale up further —
+        the extra resolution doesn't create new information, but it does
+        give PaddleOCR's internal resizing more pixels to work with
+        without repeated lossy resampling, which measurably helps on tiny
+        crops.
+        """
         h, w = image.shape[:2]
         if h == 0:
             return image
-        scale = self.target_height / h
+
+        effective_target = self.target_height
+        if h < self.target_height // 2:
+            # Crop is much smaller than our usual target — upscale further
+            # (up to 2x the normal target height) rather than just hitting
+            # the standard target and leaving detail on the table.
+            effective_target = min(self.target_height * 2, self.target_height + (self.target_height - h))
+
+        scale = effective_target / h
         new_w = int(w * scale)
         if new_w == 0:
             new_w = 1
-        return cv2.resize(image, (new_w, self.target_height), interpolation=cv2.INTER_CUBIC)
+
+        resized = cv2.resize(image, (new_w, effective_target), interpolation=cv2.INTER_CUBIC)
+
+        # Cubic upscaling softens edges; a light unsharp mask counteracts
+        # that so character strokes stay crisp instead of blurring
+        # together — matters most on small, heavily-upscaled crops.
+        if h < self.target_height:
+            blurred = cv2.GaussianBlur(resized, (0, 0), sigmaX=1.0)
+            resized = cv2.addWeighted(resized, 1.5, blurred, -0.5, 0)
+
+        return resized
 
     def _to_grayscale(self, image: np.ndarray) -> np.ndarray:
         """Convert to grayscale if needed."""
