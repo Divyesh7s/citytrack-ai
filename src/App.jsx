@@ -8,6 +8,8 @@ import TrafficAnalyticsView from './views/TrafficAnalyticsView';
 import AlertsView from './views/AlertsView';
 import CameraNetworkView from './views/CameraNetworkView';
 import AuthView from './views/AuthView';
+import ReportsView from './views/ReportsView';
+import SettingsView from './views/SettingsView';
 import { getStoredUser, fetchCurrentUser, logoutUser } from './services/api';
 
 export default function App() {
@@ -38,6 +40,8 @@ export default function App() {
       case 'analytics': return <TrafficAnalyticsView />;
       case 'alerts': return <AlertsView />;
       case 'network': return <CameraNetworkView />;
+      case 'reports': return <ReportsView />;
+      case 'settings': return <SettingsView />;
       default: return <DashboardView />;
     }
   };

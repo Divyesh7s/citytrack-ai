@@ -36,7 +36,7 @@ export default function TrafficAnalyticsView() {
         <div className="card">
           <div className="card-header"><span>Vehicle Distribution</span></div>
           <div className="donut-wrapper">
-            <div className="donut-chart-container"><DonutChart /></div>
+            <div className="donut-chart-container"><DonutChart distribution={analytics?.vehicleDistribution} /></div>
           </div>
         </div>
       </div>

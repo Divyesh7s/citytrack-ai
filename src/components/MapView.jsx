@@ -2,8 +2,12 @@ import React from 'react';
 import { MapContainer, TileLayer, CircleMarker, Popup, Polyline } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 
-export default function MapView({ height = "100%", route = null }) {
-  const pins = [
+export default function MapView({ height = "100%", route = null, cameras = null }) {
+  const pins = cameras?.length ? cameras.map((camera) => ({
+    coords: camera.coords,
+    name: `${camera.name} (${camera.condition || camera.status})`,
+    color: camera.color || (camera.status === 'Online' ? '#0D9488' : '#E11D48'),
+  })) : [
     { coords: [23.0450, 72.5200], name: "C-01 SG Highway (Fluid)", color: "#0D9488" },
     { coords: [23.0120, 72.5100], name: "C-02 Prahladnagar (Fluid)", color: "#0D9488" },
     { coords: [23.0600, 72.5900], name: "C-42 Shahibaug (Congested)", color: "#E11D48" },

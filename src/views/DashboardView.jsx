@@ -5,17 +5,19 @@ import MapView from '../components/MapView';
 import SparklineChart from '../components/SparklineChart';
 import DonutChart from '../components/DonutChart';
 import { mockData } from '../data/mockData';
-import { fetchKPIs, fetchAlerts, fetchAnalytics } from '../services/api';
+import { fetchKPIs, fetchAlerts, fetchAnalytics, fetchCameras } from '../services/api';
 
 export default function DashboardView() {
   const [kpis, setKpis] = useState(mockData.kpis);
   const [alerts, setAlerts] = useState(mockData.alerts);
   const [analytics, setAnalytics] = useState(null);
+  const [cameras, setCameras] = useState([]);
 
   useEffect(() => {
     fetchKPIs().then(data => data && setKpis(data));
     fetchAlerts().then(data => data && setAlerts(data));
     fetchAnalytics().then(data => data && setAnalytics(data));
+    fetchCameras().then(data => data?.details && setCameras(data.details));
   }, []);
 
   return (
@@ -35,7 +37,7 @@ export default function DashboardView() {
 
       <div className="middle-grid">
         <div className="card map-container">
-          <MapView />
+          <MapView cameras={cameras} />
           <div className="map-legend">
             <b>Traffic Density</b>
             <div><span className="dot green"></span> Low</div>
@@ -102,7 +104,7 @@ export default function DashboardView() {
         <div className="card chart-card">
           <div className="donut-wrapper">
             <div className="donut-chart-container">
-              <DonutChart />
+              <DonutChart distribution={analytics?.vehicleDistribution} />
               <div className="donut-center-text"><span>{kpis.vehicles || '1.2M'}</span><small>Total</small></div>
             </div>
             <div className="donut-legend">

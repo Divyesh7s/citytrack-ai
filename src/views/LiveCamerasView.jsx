@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
+import { Upload, Loader2 } from 'lucide-react';
 import { mockData } from '../data/mockData';
 import { fetchCameras, processFrame } from '../services/api';
 
 export default function LiveCamerasView() {
+<<<<<<< Updated upstream
   const [cameras, setCameras] = useState(mockData.cameras);
   
   // ANPR Upload State
@@ -10,15 +12,26 @@ export default function LiveCamerasView() {
   const [previewUrl, setPreviewUrl] = useState(null);
   const [detectionResult, setDetectionResult] = useState(null);
   const [loading, setLoading] = useState(false);
+=======
+  const [cameras, setCameras] = useState(
+    mockData.cameras.map((name) => ({ id: name.split(' ')[0], name, status: 'Online' }))
+  );
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState('');
+  const [processing, setProcessing] = useState(false);
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState('');
+>>>>>>> Stashed changes
 
   useEffect(() => {
     fetchCameras().then((data) => {
-      if (data && data.cameraNames) {
-        setCameras(data.cameraNames);
+      if (data?.details?.length) {
+        setCameras(data.details);
       }
     });
   }, []);
 
+<<<<<<< Updated upstream
   const handleFileChange = (e) => {
     const file = e.target.files[0];
     if (file) {
@@ -39,6 +52,28 @@ export default function LiveCamerasView() {
       alert('AI pipeline error: ' + err.message);
     } finally {
       setLoading(false);
+=======
+  const handleFileChange = (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setSelectedFile(file);
+    setPreviewUrl(URL.createObjectURL(file));
+    setResult(null);
+    setError('');
+  };
+
+  const handleProcess = async () => {
+    if (!selectedFile) return;
+    setProcessing(true);
+    setError('');
+    try {
+      const response = await processFrame(selectedFile, cameras[0]?.id || 'C-01');
+      setResult(response);
+    } catch (err) {
+      setError(err.message || 'Frame processing failed');
+    } finally {
+      setProcessing(false);
+>>>>>>> Stashed changes
     }
   };
 
@@ -48,6 +83,7 @@ export default function LiveCamerasView() {
         <h2>Live Camera & AI Testing</h2>
         <select className="custom-select"><option>All Zones</option></select>
       </div>
+<<<<<<< Updated upstream
 
       {/* Interactive AI Bounding Box & OCR Tester */}
       <div className="card" style={{ 
@@ -231,12 +267,34 @@ export default function LiveCamerasView() {
         <h3>Camera Network</h3>
       </div>
       
+=======
+      <div className="card" style={{ marginBottom: 16 }}>
+        <div className="card-header"><b>Process Camera Frame</b><span style={{ color: 'var(--text-muted)', fontSize: 11 }}>ANPR pipeline</span></div>
+        <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+          <label className="btn-primary" style={{ cursor: 'pointer' }}>
+            <Upload size={15} /> Select image
+            <input type="file" accept="image/*" onChange={handleFileChange} hidden />
+          </label>
+          {selectedFile && <span style={{ fontSize: 12 }}>{selectedFile.name}</span>}
+          <button className="btn-primary" onClick={handleProcess} disabled={!selectedFile || processing}>
+            {processing ? <><Loader2 size={15} className="spin" /> Processing...</> : 'Run ANPR'}
+          </button>
+          {error && <span style={{ color: '#DC2626', fontSize: 12 }}>{error}</span>}
+        </div>
+        {previewUrl && (
+          <div style={{ marginTop: 12 }}>
+            <img src={previewUrl} alt="Selected camera frame" style={{ maxWidth: 360, maxHeight: 180, borderRadius: 6 }} />
+            {result && <div style={{ marginTop: 8, fontSize: 12 }}>Detected vehicles: <b>{result.count}</b></div>}
+          </div>
+        )}
+      </div>
+>>>>>>> Stashed changes
       <div className="camera-grid">
-        {cameras.map((name, i) => (
-          <div key={i} className="camera-feed-card">
+        {cameras.map((camera) => (
+          <div key={camera.id || camera.name} className="camera-feed-card">
             <div className="feed-placeholder">
-              <span className="cam-badge">{name}</span>
-              <span className="live-dot-pulse">Live</span>
+              <span className="cam-badge">{camera.name}</span>
+              <span className={`live-dot-pulse ${camera.status !== 'Online' ? 'offline' : ''}`}>{camera.status || 'Online'}</span>
             </div>
           </div>
         ))}
