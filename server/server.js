@@ -4,6 +4,7 @@ import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
+import { spawn } from 'node:child_process';
 import dotenv from 'dotenv';
 
 import { connectDB, isDbConnected } from './db.js';
@@ -30,6 +31,73 @@ const PYTHON_AI_URL = process.env.PYTHON_AI_URL || 'http://127.0.0.1:8000';
 const uploadDir = path.join(__dirname, 'uploads');
 if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });
+}
+
+function getTrackingPythonExecutable() {
+  const candidates = [
+    process.env.TRACKING_PYTHON,
+    path.join(__dirname, '..', '.venv', 'Scripts', 'python.exe'),
+    path.join(__dirname, '..', 'tracking', 'venv', 'Scripts', 'python.exe'),
+    'python',
+  ];
+
+  return candidates.find((candidate) => {
+    if (!candidate) return false;
+    if (candidate === 'python') return true;
+    return fs.existsSync(candidate);
+  }) || 'python';
+}
+
+async function runTrackingBridge(cameraId, detections, imagePath, imageBase64) {
+  const bridgeScript = path.join(__dirname, '..', 'tracking_module', 'bridge.py');
+  if (!fs.existsSync(bridgeScript)) {
+    return null;
+  }
+
+  const pythonExecutable = getTrackingPythonExecutable();
+  const payload = {
+    camera_id: cameraId,
+    detections,
+    image_path: imagePath || null,
+    image_base64: imageBase64 || null,
+  };
+
+  return await new Promise((resolve, reject) => {
+    const child = spawn(pythonExecutable, [bridgeScript], {
+      windowsHide: true,
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (chunk) => {
+      stdout += chunk.toString();
+    });
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk.toString();
+    });
+
+    child.on('error', (error) => {
+      reject(error);
+    });
+
+    child.on('close', (code) => {
+      if (code !== 0) {
+        reject(new Error(stderr || `Tracking bridge exited with code ${code}`));
+        return;
+      }
+
+      try {
+        const parsed = JSON.parse(stdout);
+        resolve(parsed.success ? parsed : null);
+      } catch (error) {
+        reject(new Error(`Invalid tracking bridge response: ${stdout || stderr || error.message}`));
+      }
+    });
+
+    child.stdin.write(JSON.stringify(payload));
+    child.stdin.end();
+  });
 }
 
 // Multer config for file uploads
@@ -548,6 +616,14 @@ app.post('/api/process-frame', upload.single('image'), async (req, res) => {
     const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const fullTimeStr = `10 May ${nowTime}`;
 
+    let trackingResult = null;
+    try {
+      const trackingInputPath = req.file ? req.file.path : null;
+      trackingResult = await runTrackingBridge(camera_id, detections, trackingInputPath, image_base64 || null);
+    } catch (trackingErr) {
+      console.warn('Tracking bridge failed, continuing without tracking integration:', trackingErr.message);
+    }
+
     // Update in-memory store
     detections.forEach((det) => store.ingestDetection(det));
 
@@ -637,6 +713,7 @@ app.post('/api/process-frame', upload.single('image'), async (req, res) => {
       annotated_image: aiResponse.annotated_image,
       processing_time_sec: aiResponse.processing_time_sec,
       ingested: detections.length,
+      tracking: trackingResult,
       database: isDbConnected() ? 'persisted-mongodb-atlas' : 'persisted-local',
       updatedKPIs: store.getKPIs(),
     });
