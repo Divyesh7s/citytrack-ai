@@ -7,9 +7,9 @@ ultralytics>=8.3.0          # YOLOv8 for vehicle + plate detection
 # constructor kwargs (use_angle_cls -> use_textline_orientation, no more
 # use_gpu/show_log) and replaced .ocr() with .predict(), which is a
 # breaking change for the code in citytrack_ai/ocr_engine.py.
-paddlepaddle==2.6.2         # PaddleOCR's deep learning backend (CPU build)
+paddlepaddle==3.0.0         # PaddleOCR's deep learning backend (CPU build, Windows 3.13 compatible)
 paddleocr==2.7.3            # OCR for license plate text recognition
-numpy<2                     # required for paddlepaddle 2.x compatibility
+# numpy<2                   # (uncomment only if using Python <=3.12, causes build errors on Python 3.13)
 opencv-python-headless>=4.8.0  # Image processing (headless for server use)
 
 # Core
