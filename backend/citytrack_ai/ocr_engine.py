@@ -7,6 +7,41 @@ post-processing and format validation.
 Owner: Sanket (ANPR + OCR)
 """
 
+import sys
+import types
+
+# Polyfill imghdr and numpy.sctypes for Python 3.13 and NumPy 2.x compatibility with PaddleOCR
+if 'imghdr' not in sys.modules:
+    imghdr = types.ModuleType('imghdr')
+    def what(file, h=None):
+        if h is not None:
+            data = h[:32]
+        elif isinstance(file, (str, bytes)):
+            try:
+                with open(file, 'rb') as f:
+                    data = f.read(32)
+            except Exception:
+                return None
+        else:
+            return None
+        if data.startswith(b'\xff\xd8\xff'): return 'jpeg'
+        if data.startswith(b'\x89PNG\r\n\x1a\n'): return 'png'
+        if data.startswith(b'GIF87a') or data.startswith(b'GIF89a'): return 'gif'
+        if data.startswith(b'RIFF') and data[8:12] == b'WEBP': return 'webp'
+        return None
+    imghdr.what = what
+    sys.modules['imghdr'] = imghdr
+
+import numpy as np
+if not hasattr(np, 'sctypes'):
+    np.sctypes = {
+        'int': [np.int8, np.int16, np.int32, np.int64],
+        'uint': [np.uint8, np.uint16, np.uint32, np.uint64],
+        'float': [np.float16, np.float32, np.float64],
+        'complex': [np.complex64, np.complex128],
+        'others': [bool, object, str, bytes, getattr(np, 'void', None)]
+    }
+
 import logging
 import re
 import string
