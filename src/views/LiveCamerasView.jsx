@@ -23,8 +23,9 @@ export default function LiveCamerasView() {
   const [videoResult, setVideoResult] = useState(null);
 
   // Video Tunables
-  const [frameSkip, setFrameSkip] = useState(5);
-  const [maxFrames, setMaxFrames] = useState(60);
+  const [frameSkip, setFrameSkip] = useState(15);
+  const [maxFrames, setMaxFrames] = useState(30);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
 
   useEffect(() => {
     fetchCameras().then((data) => {
@@ -33,6 +34,20 @@ export default function LiveCamerasView() {
       }
     });
   }, []);
+
+  // Timer while loading
+  useEffect(() => {
+    let interval = null;
+    if (loading) {
+      setElapsedSeconds(0);
+      interval = setInterval(() => {
+        setElapsedSeconds((prev) => prev + 1);
+      }, 1000);
+    } else {
+      clearInterval(interval);
+    }
+    return () => clearInterval(interval);
+  }, [loading]);
 
   const handleFileChange = (e) => {
     const file = e.target.files?.[0];
@@ -158,29 +173,28 @@ export default function LiveCamerasView() {
           <div style={{ display: 'flex', gap: '16px', background: '#f8fafc', padding: '12px 16px', borderRadius: '8px', marginBottom: '20px', alignItems: 'center', flexWrap: 'wrap' }}>
             <span style={{ fontSize: '13px', fontWeight: '600', color: '#334155' }}>Video Stream Parameters:</span>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <label style={{ fontSize: '12px', color: '#64748b' }}>Frame Skip:</label>
+              <label style={{ fontSize: '12px', color: '#64748b' }}>Frame Sampling:</label>
               <select
                 value={frameSkip}
                 onChange={(e) => setFrameSkip(Number(e.target.value))}
-                style={{ padding: '4px 8px', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '12px' }}
+                style={{ padding: '5px 8px', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '12px', background: '#fff' }}
               >
-                <option value={1}>Every Frame (1x)</option>
-                <option value={3}>Every 3rd Frame</option>
-                <option value={5}>Every 5th Frame (Recommended)</option>
-                <option value={10}>Every 10th Frame (Fast)</option>
+                <option value={15}>Every 15th Frame (~25s on CPU - Recommended for 30s video)</option>
+                <option value={10}>Every 10th Frame (~40s on CPU)</option>
+                <option value={5}>Every 5th Frame (~1.5 min on CPU)</option>
+                <option value={1}>Every Single Frame (Deep analysis, slow on CPU)</option>
               </select>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <label style={{ fontSize: '12px', color: '#64748b' }}>Max Frames:</label>
+              <label style={{ fontSize: '12px', color: '#64748b' }}>Max Frames Cap:</label>
               <select
                 value={maxFrames}
                 onChange={(e) => setMaxFrames(Number(e.target.value))}
-                style={{ padding: '4px 8px', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '12px' }}
+                style={{ padding: '5px 8px', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '12px', background: '#fff' }}
               >
-                <option value={30}>30 Frames (~1-2 sec)</option>
-                <option value={60}>60 Frames (~2-3 sec)</option>
-                <option value={120}>120 Frames (~4-5 sec)</option>
-                <option value={300}>300 Frames (~10 sec)</option>
+                <option value={30}>30 Sampled Frames (Fast ~25s)</option>
+                <option value={60}>60 Sampled Frames (~50s)</option>
+                <option value={120}>120 Sampled Frames (~1.8 min)</option>
               </select>
             </div>
           </div>
@@ -304,11 +318,17 @@ export default function LiveCamerasView() {
             
             {loading && (
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', flex: 1, minHeight: '260px' }}>
-                <div style={{ border: '3px solid #e2e8f0', borderTop: '3px solid #2563eb', borderRadius: '50%', width: '36px', height: '36px', animation: 'spin 1s linear infinite' }} />
-                <p style={{ marginTop: '16px', fontSize: '13px', color: '#475569', fontWeight: '500' }}>
-                  {testMode === 'video' ? 'Decoding video frames and running YOLO + PaddleOCR inference...' : 'Uploading frame to Node.js and processing in Python...'}
+                <div style={{ border: '3px solid #e2e8f0', borderTop: '3px solid #2563eb', borderRadius: '50%', width: '40px', height: '40px', animation: 'spin 1s linear infinite' }} />
+                <p style={{ marginTop: '16px', fontSize: '14px', color: '#1e293b', fontWeight: '600' }}>
+                  {testMode === 'video' ? 'Analyzing Video Stream with YOLO + PaddleOCR...' : 'Uploading frame and processing in Python...'}
                 </p>
-                <span style={{ fontSize: '11px', color: '#94a3b8' }}>Tracking ID matching & plate extraction in progress</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '6px', background: '#eff6ff', padding: '4px 12px', borderRadius: '20px', border: '1px solid #bfdbfe' }}>
+                  <span style={{ fontSize: '13px', color: '#1d4ed8', fontWeight: '700' }}>⏱️ Elapsed: {elapsedSeconds}s</span>
+                  {testMode === 'video' && <span style={{ fontSize: '12px', color: '#60a5fa' }}>(Estimated: ~20-30s on CPU)</span>}
+                </div>
+                <span style={{ fontSize: '11px', color: '#94a3b8', marginTop: '10px' }}>
+                  {testMode === 'video' ? 'Detecting vehicles, localizing plates, and running deep character recognition...' : 'YOLO bounding boxes & OCR extraction in progress'}
+                </span>
               </div>
             )}
 

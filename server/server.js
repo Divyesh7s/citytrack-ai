@@ -730,6 +730,7 @@ app.post('/api/process-frame', upload.single('image'), async (req, res) => {
 // Video Processing & Stream Pipeline Route
 // ==========================================
 app.post('/api/process-video', upload.single('video'), async (req, res) => {
+  req.setTimeout(600000); // 10 minutes timeout for CPU video inference
   try {
     const { camera_id = 'C-01 SG Highway', frame_skip = 5, max_frames = 60 } = req.body;
 
