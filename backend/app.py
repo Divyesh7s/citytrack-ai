@@ -157,6 +157,141 @@ def detect(payload: DetectionRequest):
     }
 
 
+class VideoDetectionRequest(BaseModel):
+    camera_id: str = "C-01"
+    video_path: str
+    frame_skip: int = 5
+    max_frames: Optional[int] = 60
+
+
+@app.post("/detect-video")
+def detect_video(payload: VideoDetectionRequest):
+    """
+    Process a video file frame by frame, detecting vehicles and license plates.
+    Aggregates unique plate sightings with crops and yields keyframe annotations.
+    """
+    camera_id = payload.camera_id
+    video_path = payload.video_path
+    frame_skip = max(1, payload.frame_skip)
+    max_frames = payload.max_frames
+
+    if not os.path.exists(video_path):
+        logger.error(f"Video file not found: {video_path}")
+        raise HTTPException(status_code=400, detail=f"Video file not found: {video_path}")
+
+    start_time = time.time()
+    total_frames_processed = 0
+    all_detections_count = 0
+    unique_plates = {}
+    best_keyframe_image = None
+    max_plates_in_single_frame = 0
+
+    try:
+        cap = cv2.VideoCapture(video_path)
+        if not cap.isOpened():
+            raise RuntimeError(f"Could not open video file: {video_path}")
+
+        total_video_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+        video_fps = float(cap.get(cv2.CAP_PROP_FPS) or 25.0)
+        frame_idx = 0
+
+        while True:
+            ret, frame = cap.read()
+            if not ret:
+                break
+            frame_idx += 1
+
+            if frame_idx % frame_skip != 0:
+                continue
+
+            total_frames_processed += 1
+            frame_time_sec = frame_idx / video_fps if video_fps > 0 else 0
+            results = pipeline.process_frame(frame, camera_id=camera_id)
+
+            if results:
+                all_detections_count += len(results)
+
+                if len(results) > max_plates_in_single_frame:
+                    max_plates_in_single_frame = len(results)
+                    try:
+                        best_keyframe_image = pipeline.draw_detections(frame, results)
+                    except Exception:
+                        best_keyframe_image = frame.copy()
+
+                for r in results:
+                    plate_str = (r.plate_text or "").strip().upper()
+                    if not plate_str:
+                        continue
+
+                    crop_b64 = None
+                    if r.plate_crop is not None and r.plate_crop.size > 0:
+                        try:
+                            _, encoded_crop = cv2.imencode(".jpg", r.plate_crop)
+                            crop_b64 = f"data:image/jpeg;base64,{base64.b64encode(encoded_crop).decode('utf-8')}"
+                        except Exception:
+                            pass
+
+                    if plate_str not in unique_plates:
+                        unique_plates[plate_str] = {
+                            "plate_text": plate_str,
+                            "plate_confidence": float(r.plate_confidence),
+                            "vehicle_type": r.vehicle_type,
+                            "vehicle_confidence": float(r.vehicle_confidence),
+                            "vehicle_bbox": list(r.vehicle_bbox),
+                            "plate_bbox": list(r.plate_bbox),
+                            "plate_crop": crop_b64,
+                            "first_seen_sec": round(frame_time_sec, 2),
+                            "last_seen_sec": round(frame_time_sec, 2),
+                            "seen_count": 1,
+                        }
+                    else:
+                        existing = unique_plates[plate_str]
+                        existing["seen_count"] += 1
+                        existing["last_seen_sec"] = round(frame_time_sec, 2)
+                        if float(r.plate_confidence) > existing["plate_confidence"]:
+                            existing["plate_confidence"] = float(r.plate_confidence)
+                            existing["vehicle_confidence"] = float(r.vehicle_confidence)
+                            existing["vehicle_type"] = r.vehicle_type
+                            if crop_b64:
+                                existing["plate_crop"] = crop_b64
+
+            if max_frames and total_frames_processed >= max_frames:
+                break
+
+        cap.release()
+
+    except Exception as e:
+        logger.exception("Error processing video")
+        raise HTTPException(status_code=500, detail=f"Error processing video: {str(e)}")
+
+    elapsed = time.time() - start_time
+    logger.info(
+        f"Video processed in {elapsed:.2f}s: {total_frames_processed} frames analyzed, "
+        f"{len(unique_plates)} unique plates found."
+    )
+
+    annotated_keyframe_b64 = None
+    if best_keyframe_image is not None:
+        try:
+            _, encoded_keyframe = cv2.imencode(".jpg", best_keyframe_image)
+            annotated_keyframe_b64 = f"data:image/jpeg;base64,{base64.b64encode(encoded_keyframe).decode('utf-8')}"
+        except Exception as e:
+            logger.error(f"Failed to encode keyframe: {str(e)}")
+
+    return {
+        "success": True,
+        "camera_id": camera_id,
+        "total_frames_processed": total_frames_processed,
+        "total_detections_count": all_detections_count,
+        "unique_plates_count": len(unique_plates),
+        "unique_plates": list(unique_plates.values()),
+        "annotated_keyframe": annotated_keyframe_b64,
+        "processing_time_sec": float(round(elapsed, 2)),
+        "fps": float(round(total_frames_processed / max(0.001, elapsed), 1)),
+    }
+
+
 if __name__ == "__main__":
     # Start on port 8000 (standard for the Python microservice)
     uvicorn.run(app, host="127.0.0.1", port=8000)
+

@@ -726,6 +726,151 @@ app.post('/api/process-frame', upload.single('image'), async (req, res) => {
   }
 });
 
+// ==========================================
+// Video Processing & Stream Pipeline Route
+// ==========================================
+app.post('/api/process-video', upload.single('video'), async (req, res) => {
+  req.setTimeout(600000); // 10 minutes timeout for CPU video inference
+  try {
+    const { camera_id = 'C-01 SG Highway', frame_skip = 5, max_frames = 60 } = req.body;
+
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        error: 'No video file provided. Please upload a video file (.mp4, .avi, etc.).',
+      });
+    }
+
+    const payload = {
+      camera_id,
+      video_path: req.file.path,
+      frame_skip: parseInt(frame_skip, 10) || 5,
+      max_frames: parseInt(max_frames, 10) || 60,
+    };
+
+    // Forward to Python AI Pipeline microservice
+    let aiResponse;
+    try {
+      const response = await fetch(`${PYTHON_AI_URL}/detect-video`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      if (!response.ok) {
+        const errText = await response.text();
+        throw new Error(`Python AI service responded with ${response.status}: ${errText}`);
+      }
+
+      aiResponse = await response.json();
+    } catch (aiErr) {
+      console.error('Python AI Video Pipeline communication error:', aiErr.message);
+      return res.status(502).json({
+        success: false,
+        error: 'Failed to communicate with Python AI Pipeline for video processing. Ensure python AI service is running on port 8000.',
+        details: aiErr.message,
+      });
+    }
+
+    const uniquePlates = aiResponse.unique_plates || [];
+    const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const fullTimeStr = `10 May ${nowTime}`;
+
+    // Persist unique plates to MongoDB Atlas if connected
+    if (isDbConnected()) {
+      try {
+        for (const det of uniquePlates) {
+          const plate = (det.plate_text || '').trim().toUpperCase();
+          const vehicleType = det.vehicle_type || 'car';
+
+          if (plate) {
+            let profile = await VehicleProfile.findOne({ plate });
+            if (!profile) {
+              profile = await VehicleProfile.create({
+                plate,
+                model: `Detected ${vehicleType.charAt(0).toUpperCase() + vehicleType.slice(1)}`,
+                type: vehicleType,
+                firstSeen: fullTimeStr,
+                lastSeen: fullTimeStr,
+                isBlacklisted: plate === 'GJ01AB1234' || plate === 'MH12DE3456',
+              });
+            } else {
+              profile.lastSeen = fullTimeStr;
+              await profile.save();
+            }
+
+            const highestTracking = await VehicleTracking.findOne().sort({ id: -1 });
+            const nextTrackingId = highestTracking && highestTracking.id ? highestTracking.id + 1 : 1;
+
+            await VehicleTracking.create({
+              id: nextTrackingId,
+              plate,
+              time: fullTimeStr,
+              camera: camera_id,
+              location: camera_id.includes('Shahibaug') ? 'Shahibaug' : 'City Junction',
+              event: 'Video Stream Sighting',
+              confidence: det.plate_confidence || 0.9,
+              vehicleType,
+              vehicleBbox: det.vehicle_bbox || [],
+              plateBbox: det.plate_bbox || [],
+            });
+
+            if (profile.isBlacklisted) {
+              const highestAlert = await Alert.findOne().sort({ id: -1 });
+              const nextAlertId = highestAlert && highestAlert.id ? highestAlert.id + 1 : 1;
+
+              await Alert.create({
+                id: nextAlertId,
+                time: nowTime,
+                type: 'Blacklisted Vehicle',
+                plate,
+                location: 'Video Stream Intercept',
+                camera: camera_id,
+                severity: 'Critical',
+                status: 'New',
+              });
+            }
+          }
+        }
+
+        let kpiDoc = await KPI.findOne().sort({ updatedAt: -1 });
+        if (kpiDoc) {
+          kpiDoc.rawVehicleCount = (kpiDoc.rawVehicleCount || 1248920) + uniquePlates.length;
+          kpiDoc.vehicles = (kpiDoc.rawVehicleCount / 1000000).toFixed(1) + 'M';
+          kpiDoc.updatedAt = new Date();
+          await kpiDoc.save();
+        }
+      } catch (dbErr) {
+        console.error('Error persisting video detection to MongoDB Atlas:', dbErr.message);
+      }
+    }
+
+    // Cleanup uploaded temp file if used
+    if (req.file && fs.existsSync(req.file.path)) {
+      fs.unlink(req.file.path, () => {});
+    }
+
+    res.json({
+      success: true,
+      camera_id,
+      total_frames_processed: aiResponse.total_frames_processed,
+      total_detections_count: aiResponse.total_detections_count,
+      unique_plates_count: aiResponse.unique_plates_count,
+      unique_plates: uniquePlates,
+      annotated_keyframe: aiResponse.annotated_keyframe,
+      processing_time_sec: aiResponse.processing_time_sec,
+      fps: aiResponse.fps,
+      database: isDbConnected() ? 'persisted-mongodb-atlas' : 'persisted-local',
+    });
+  } catch (err) {
+    console.error('Error in /api/process-video:', err);
+    res.status(500).json({
+      success: false,
+      error: err.message || 'Internal Server Error during video processing',
+    });
+  }
+});
+
 // Connect to Database and start Express Server
 connectDB().then(() => {
   app.listen(PORT, () => {

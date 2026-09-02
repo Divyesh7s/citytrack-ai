@@ -185,3 +185,24 @@ export async function processFrame(imageFile, cameraId = 'C-01') {
 
   return res.json();
 }
+
+export async function processVideo(videoFile, cameraId = 'C-01', frameSkip = 5, maxFrames = 60) {
+  const formData = new FormData();
+  formData.append('video', videoFile);
+  formData.append('camera_id', cameraId);
+  formData.append('frame_skip', String(frameSkip));
+  formData.append('max_frames', String(maxFrames));
+
+  const res = await fetch(`${API_BASE}/process-video`, {
+    method: 'POST',
+    body: formData,
+  });
+
+  if (!res.ok) {
+    const err = await res.json();
+    throw new Error(err.error || 'Video processing failed');
+  }
+
+  return res.json();
+}
+
