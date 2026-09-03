@@ -24,14 +24,16 @@ export default function DashboardView() {
     <main className="content-body">
       <div className="overview-header">
         <div>
-          <h2>City Overview</h2>
-          <p style={{ color: 'var(--text-muted)', fontSize: 12 }}>Real-time traffic monitor and analytics</p>
+          <h2>SECTOR OVERVIEW // AHMEDABAD</h2>
+          <p className="cyber-mono" style={{ color: 'var(--text-secondary)', fontSize: 11, marginTop: 3 }}>
+            SURVEILLANCE RADAR: <span className="cyber-accent-green">ARMED</span> • BOT-SORT TRACKER: <span className="cyber-accent-cyan">ACTIVE</span> • YOLOv8+OCR: <span className="cyber-accent-cyan">30 FPS</span>
+          </p>
         </div>
         <div className="kpi-grid">
-          <KpiCard icon={Video} color="blue" value={kpis.cameras} label="Total Cameras" />
-          <KpiCard icon={Car} color="purple" value={kpis.vehicles} label="Vehicles Today" />
-          <KpiCard icon={Gauge} color="green" value={kpis.speed} label="Avg. Speed" />
-          <KpiCard icon={Activity} color="orange" value={kpis.density} label="Traffic Density" />
+          <KpiCard icon={Video} color="blue" value={kpis.cameras} label="Active Nodes" />
+          <KpiCard icon={Car} color="green" value={kpis.vehicles} label="Target Sightings" />
+          <KpiCard icon={Gauge} color="orange" value={kpis.speed} label="Average Speed" />
+          <KpiCard icon={Activity} color="purple" value={kpis.density} label="Sector Density" />
         </div>
       </div>
 
@@ -39,17 +41,17 @@ export default function DashboardView() {
         <div className="card map-container">
           <MapView cameras={cameras} />
           <div className="map-legend">
-            <b>Traffic Density</b>
-            <div><span className="dot green"></span> Low</div>
-            <div><span className="dot orange"></span> Medium</div>
-            <div><span className="dot red"></span> High</div>
+            <b style={{ color: 'var(--cyber-cyan)', marginBottom: 2 }}>TRAFFIC DENSITY MATRIX</b>
+            <div><span className="dot green"></span> Fluid (&lt;40%)</div>
+            <div><span className="dot orange"></span> Moderate (40-70%)</div>
+            <div><span className="dot red"></span> Congested (&gt;70%)</div>
           </div>
         </div>
 
         <div className="card alerts-panel">
           <div className="card-header">
-            <h3>Recent Alerts</h3>
-            <span style={{ fontSize: 11, color: 'var(--accent-purple)', cursor: 'pointer' }}>View All</span>
+            <h3>Intercept Alerts</h3>
+            <span className="cyber-mono" style={{ fontSize: 10, color: 'var(--cyber-cyan)', cursor: 'pointer' }}>STREAM LIVE</span>
           </div>
           <div className="alerts-list">
             {alerts.map((a) => (
@@ -57,7 +59,7 @@ export default function DashboardView() {
                 <div className="alert-thumb"><Car size={16} /></div>
                 <div className="alert-info">
                   <div className="alert-title">{a.type}</div>
-                  <div className="alert-sub">Camera: {a.camera} | {a.time}</div>
+                  <div className="alert-sub">NODE: {a.camera} | {a.time}</div>
                   <div className="alert-loc">{a.location}</div>
                 </div>
                 <div className={`alert-badge ${a.severity === 'Critical' ? 'red' : 'orange'}`}>{a.plate}</div>
@@ -69,35 +71,35 @@ export default function DashboardView() {
 
       <div className="bottom-grid">
         <div className="card chart-card">
-          <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>Traffic Density</span>
-          <div className="chart-metric">{kpis.density || '68%'} <small style={{ color: 'var(--accent-red)', fontSize: 10 }}>High</small></div>
+          <span className="cyber-mono" style={{ fontSize: 10, color: 'var(--text-muted)' }}>SECTOR DENSITY</span>
+          <div className="chart-metric">{kpis.density || '68%'} <small style={{ color: 'var(--cyber-pink)', fontSize: 10 }}>[ELEVATED]</small></div>
           <div style={{ height: 60 }}>
             <SparklineChart 
               data={analytics?.trafficDensityTrend || [20, 15, 30, 75, 60, 55, 85, 70, 68]} 
-              borderColor="#EF4444" 
-              bgColor="rgba(239, 68, 68, 0.1)" 
+              borderColor="#ff0055" 
+              bgColor="rgba(255, 0, 85, 0.15)" 
             />
           </div>
         </div>
         <div className="card chart-card">
-          <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>Average Speed</span>
-          <div className="chart-metric">{typeof kpis.speed === 'string' ? kpis.speed.replace(' km/h', '') : kpis.speed} <span className="unit">km/h</span></div>
+          <span className="cyber-mono" style={{ fontSize: 10, color: 'var(--text-muted)' }}>STREAM VELOCITY</span>
+          <div className="chart-metric">{typeof kpis.speed === 'string' ? kpis.speed.replace(' km/h', '') : kpis.speed} <span className="unit">KM/H</span></div>
           <div style={{ height: 60 }}>
             <SparklineChart 
               data={analytics?.speedTrend || [65, 70, 60, 35, 45, 50, 30, 40, 42]} 
-              borderColor="#3B82F6" 
-              bgColor="rgba(59, 130, 246, 0.1)" 
+              borderColor="#00f0ff" 
+              bgColor="rgba(0, 240, 255, 0.15)" 
             />
           </div>
         </div>
         <div className="card chart-card">
-          <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>Vehicle Count</span>
-          <div className="chart-metric">1,248 <span className="unit">Vehicles / Hr</span></div>
+          <span className="cyber-mono" style={{ fontSize: 10, color: 'var(--text-muted)' }}>THROUGHPUT VOLUME</span>
+          <div className="chart-metric">1,248 <span className="unit">VEHICLES / HR</span></div>
           <div style={{ height: 60 }}>
             <SparklineChart 
               data={analytics?.vehicleCountTrend || [400, 200, 500, 1500, 1100, 1000, 1800, 1400, 1248]} 
-              borderColor="#6366F1" 
-              bgColor="rgba(99, 102, 241, 0.1)" 
+              borderColor="#00ff66" 
+              bgColor="rgba(0, 255, 102, 0.15)" 
             />
           </div>
         </div>
@@ -105,7 +107,7 @@ export default function DashboardView() {
           <div className="donut-wrapper">
             <div className="donut-chart-container">
               <DonutChart distribution={analytics?.vehicleDistribution} />
-              <div className="donut-center-text"><span>{kpis.vehicles || '1.2M'}</span><small>Total</small></div>
+              <div className="donut-center-text"><span className="cyber-mono">{kpis.vehicles || '1.2M'}</span><small className="cyber-mono">TOTAL</small></div>
             </div>
             <div className="donut-legend">
               <div><span className="dot green"></span> Cars <b>62%</b></div>

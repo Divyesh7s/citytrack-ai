@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import Sidebar from './components/Sidebar';
-import Header from './components/Header';
+import CyberCommandDeck from './components/CyberCommandDeck';
 import DashboardView from './views/DashboardView';
 import LiveCamerasView from './views/LiveCamerasView';
 import VehicleTrackingView from './views/VehicleTrackingView';
@@ -52,16 +51,16 @@ export default function App() {
   }
 
   return (
-    <div className="app-layout">
-      <Sidebar 
+    <div className="cyber-app-shell">
+      <CyberCommandDeck 
         activeView={activeView} 
         setActiveView={setActiveView} 
         onLogout={handleLogout} 
+        user={currentUser}
       />
-      <div className="main-wrapper">
-        <Header user={currentUser} />
+      <main className="cyber-viewport">
         {renderView()}
-      </div>
+      </main>
     </div>
   );
 }

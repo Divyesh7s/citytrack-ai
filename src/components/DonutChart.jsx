@@ -15,9 +15,9 @@ export default function DonutChart({ distribution }) {
     labels,
     datasets: [{
       data: values,
-      backgroundColor: ['#0D9488', '#0284C7', '#D97706', '#4F46E5'],
+      backgroundColor: ['#00ff66', '#00f0ff', '#ffb700', '#9d4edd'],
       borderWidth: 2,
-      borderColor: '#FFFFFF',
+      borderColor: '#050a18',
       cutout: '72%'
     }]
   };

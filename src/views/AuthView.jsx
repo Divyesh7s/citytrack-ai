@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Shield, Lock, Mail, User, AlertCircle, ArrowRight, CheckCircle2, Eye, EyeOff } from 'lucide-react';
+import { Shield, Lock, Mail, User, AlertCircle, ArrowRight, CheckCircle2, Eye, EyeOff, Terminal, Key } from 'lucide-react';
 import { loginUser, signupUser } from '../services/api';
+import { playCyberBeep } from '../utils/cyberAudio';
 
 export default function AuthView({ onAuthSuccess }) {
   const [isSignUp, setIsSignUp] = useState(false);
@@ -17,44 +18,51 @@ export default function AuthView({ onAuthSuccess }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    playCyberBeep(1100, 'sine', 0.06);
     setError('');
     setSuccessMsg('');
     setLoading(true);
 
     try {
       if (isSignUp) {
-        if (!name.trim()) throw new Error('Please enter your full name.');
-        if (!email.trim()) throw new Error('Please enter your email.');
-        if (password.length < 6) throw new Error('Password must be at least 6 characters.');
+        if (!name.trim()) throw new Error('Please enter your full operator identity.');
+        if (!email.trim()) throw new Error('Please enter your clearance email.');
+        if (password.length < 6) throw new Error('Security passkey must be at least 6 characters.');
 
         const user = await signupUser(name, email, password, role);
-        setSuccessMsg('Account created successfully! Logging you in...');
+        setSuccessMsg('Clearance authorized! Initializing encrypted session...');
+        playCyberBeep(1400, 'sine', 0.1);
         setTimeout(() => {
           onAuthSuccess(user);
         }, 600);
       } else {
-        if (!email.trim()) throw new Error('Please enter your email.');
-        if (!password) throw new Error('Please enter your password.');
+        if (!email.trim()) throw new Error('Please enter your operator email.');
+        if (!password) throw new Error('Please enter your security passkey.');
 
         const user = await loginUser(email, password);
+        playCyberBeep(1400, 'sine', 0.1);
         onAuthSuccess(user);
       }
     } catch (err) {
-      setError(err.message || 'Authentication failed. Please check your credentials.');
+      playCyberBeep(300, 'sawtooth', 0.15);
+      setError(err.message || 'Clearance rejected. Verification failed.');
     } finally {
       setLoading(false);
     }
   };
 
   const handleDemoLogin = async (demoEmail, demoPass) => {
+    playCyberBeep(1100, 'triangle', 0.05);
     setError('');
     setSuccessMsg('');
     setLoading(true);
     try {
       const user = await loginUser(demoEmail, demoPass);
+      playCyberBeep(1400, 'sine', 0.1);
       onAuthSuccess(user);
     } catch (err) {
-      setError(err.message || 'Demo login failed');
+      playCyberBeep(300, 'sawtooth', 0.15);
+      setError(err.message || 'Demo clearance failed.');
     } finally {
       setLoading(false);
     }
@@ -62,18 +70,18 @@ export default function AuthView({ onAuthSuccess }) {
 
   return (
     <div className="auth-container">
-      {/* Background ambient accents */}
-      <div className="auth-glow glow-1"></div>
-      <div className="auth-glow glow-2"></div>
+      {/* Ambient background glows */}
+      <div className="auth-glow glow-1" style={{ background: 'radial-gradient(circle, rgba(0, 240, 255, 0.25), transparent 70%)' }}></div>
+      <div className="auth-glow glow-2" style={{ background: 'radial-gradient(circle, rgba(0, 255, 102, 0.2), transparent 70%)' }}></div>
 
       <div className="auth-card">
         {/* Brand Header */}
         <div className="auth-brand">
           <div className="auth-brand-icon">
-            <Shield size={28} color="#FFFFFF" />
+            <Terminal size={28} />
           </div>
-          <h2>CityTrack AI</h2>
-          <p>AI Powered Traffic Intelligence & Smart Surveillance</p>
+          <h2>CTOS // CLEARANCE GATEWAY</h2>
+          <p>RESTRICTED LEVEL-4 SURVEILLANCE & ANPR MATRIX</p>
         </div>
 
         {/* Tab Selector */}
@@ -81,16 +89,16 @@ export default function AuthView({ onAuthSuccess }) {
           <button 
             type="button"
             className={`auth-tab ${!isSignUp ? 'active' : ''}`} 
-            onClick={() => { setIsSignUp(false); setError(''); setSuccessMsg(''); }}
+            onClick={() => { playCyberBeep(850, 'sine', 0.03); setIsSignUp(false); setError(''); setSuccessMsg(''); }}
           >
-            Sign In
+            AUTHENTICATE
           </button>
           <button 
             type="button"
             className={`auth-tab ${isSignUp ? 'active' : ''}`} 
-            onClick={() => { setIsSignUp(true); setError(''); setSuccessMsg(''); }}
+            onClick={() => { playCyberBeep(850, 'sine', 0.03); setIsSignUp(true); setError(''); setSuccessMsg(''); }}
           >
-            Create Account
+            ENROLL OPERATOR
           </button>
         </div>
 
@@ -98,14 +106,14 @@ export default function AuthView({ onAuthSuccess }) {
         {error && (
           <div className="auth-alert error">
             <AlertCircle size={16} />
-            <span>{error}</span>
+            <span className="cyber-mono">{error}</span>
           </div>
         )}
 
         {successMsg && (
           <div className="auth-alert success">
             <CheckCircle2 size={16} />
-            <span>{successMsg}</span>
+            <span className="cyber-mono">{successMsg}</span>
           </div>
         )}
 
@@ -113,9 +121,9 @@ export default function AuthView({ onAuthSuccess }) {
         <form onSubmit={handleSubmit} className="auth-form">
           {isSignUp && (
             <div className="form-group">
-              <label>Full Name</label>
+              <label className="cyber-mono">OPERATOR DESIGNATION</label>
               <div className="input-with-icon">
-                <User size={16} className="input-icon" />
+                <User size={16} className="input-icon" style={{ color: 'var(--cyber-cyan)' }} />
                 <input 
                   type="text" 
                   placeholder="e.g. Officer John Doe" 
@@ -128,9 +136,9 @@ export default function AuthView({ onAuthSuccess }) {
           )}
 
           <div className="form-group">
-            <label>Email Address</label>
+            <label className="cyber-mono">CLEARANCE EMAIL</label>
             <div className="input-with-icon">
-              <Mail size={16} className="input-icon" />
+              <Mail size={16} className="input-icon" style={{ color: 'var(--cyber-cyan)' }} />
               <input 
                 type="email" 
                 placeholder="operator@citytrack.ai" 
@@ -142,12 +150,12 @@ export default function AuthView({ onAuthSuccess }) {
           </div>
 
           <div className="form-group">
-            <label>Password</label>
+            <label className="cyber-mono">SECURITY PASSKEY</label>
             <div className="input-with-icon">
-              <Lock size={16} className="input-icon" />
+              <Key size={16} className="input-icon" style={{ color: 'var(--cyber-cyan)' }} />
               <input 
                 type={showPassword ? "text" : "password"} 
-                placeholder={isSignUp ? "Minimum 6 characters" : "Enter your password"} 
+                placeholder={isSignUp ? "Minimum 6 characters" : "Enter passkey..."} 
                 value={password} 
                 onChange={(e) => setPassword(e.target.value)}
                 required 
@@ -165,30 +173,31 @@ export default function AuthView({ onAuthSuccess }) {
 
           {isSignUp && (
             <div className="form-group">
-              <label>System Role</label>
+              <label className="cyber-mono">SECURITY ROLE</label>
               <select 
-                className="custom-select full-width" 
+                className="custom-select" 
                 value={role} 
                 onChange={(e) => setRole(e.target.value)}
+                style={{ width: '100%', padding: '10px' }}
               >
-                <option value="Traffic Operator">Traffic Operator</option>
-                <option value="Admin">Chief Administrator</option>
-                <option value="Analyst">Traffic Analyst</option>
-                <option value="Supervisor">Field Supervisor</option>
+                <option value="Traffic Operator">Traffic Operator (Clearance L4)</option>
+                <option value="Admin">Chief Administrator (Root L5)</option>
+                <option value="Analyst">Traffic Forensics Analyst</option>
+                <option value="Supervisor">Field Tactical Supervisor</option>
               </select>
             </div>
           )}
 
           <button 
             type="submit" 
-            className="btn-primary auth-submit-btn" 
+            className="auth-submit-btn" 
             disabled={loading}
           >
             {loading ? (
-              <span>Authenticating...</span>
+              <span className="cyber-mono">VERIFYING BIOMETRICS & KEYS...</span>
             ) : (
               <>
-                <span>{isSignUp ? 'Create Account' : 'Sign In to Dashboard'}</span>
+                <span className="cyber-mono">{isSignUp ? 'ENROLL OPERATOR & ISSUE CREDENTIALS' : 'VERIFY PASSKEY & ACCESS SYSTEM'}</span>
                 <ArrowRight size={16} />
               </>
             )}
@@ -197,23 +206,23 @@ export default function AuthView({ onAuthSuccess }) {
 
         {/* Demo Fast Logins */}
         <div className="demo-section">
-          <span className="demo-title">⚡ Quick Demo Access:</span>
+          <span className="demo-title cyber-mono">⚡ QUICK DEMO BYPASS KEYS:</span>
           <div className="demo-buttons">
             <button 
               type="button" 
               className="demo-btn"
               onClick={() => handleDemoLogin('operator@citytrack.ai', 'password123')}
             >
-              <b>Operator</b>
-              <small>operator@citytrack.ai</small>
+              <b className="cyber-mono">OPERATOR [L4]</b>
+              <small className="cyber-mono">operator@citytrack.ai</small>
             </button>
             <button 
               type="button" 
               className="demo-btn"
               onClick={() => handleDemoLogin('admin@citytrack.ai', 'admin123')}
             >
-              <b>Admin</b>
-              <small>admin@citytrack.ai</small>
+              <b className="cyber-mono">CHIEF ADMIN [ROOT]</b>
+              <small className="cyber-mono">admin@citytrack.ai</small>
             </button>
           </div>
         </div>
