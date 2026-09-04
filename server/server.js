@@ -480,7 +480,7 @@ app.get('/api/cameras', async (req, res) => {
 });
 
 // ----------------------------------------------------
-// Vehicle Tracking Endpoint
+// Vehicle Tracking & Multi-CCTV Route Reconstructor
 // ----------------------------------------------------
 app.get('/api/tracking', async (req, res) => {
   const query = (req.query.query || 'GJ01AB1234').trim().toUpperCase();
@@ -490,19 +490,62 @@ app.get('/api/tracking', async (req, res) => {
       let history = await VehicleTracking.find({ plate: query }).sort({ id: 1 });
 
       if (history.length === 0) {
-        history = await VehicleTracking.find().sort({ id: 1 }).limit(10);
+        history = await VehicleTracking.find({ plate: 'GJ01AB1234' }).sort({ id: 1 });
       }
+
+      const allCameras = await Camera.find();
+      const camLookup = new Map(allCameras.map((c) => [c.cameraId.toUpperCase(), c]));
+
+      let totalDist = 0;
+      const enrichedHistory = history.map((h, idx) => {
+        const cam = camLookup.get((h.camera || '').toUpperCase()) ||
+                    allCameras.find((c) => c.name.toUpperCase().includes((h.camera || '').toUpperCase()));
+        const coords = cam ? cam.coords : [23.0338 + idx * 0.008, 72.5850 - idx * 0.01];
+
+        if (idx > 0) {
+          const prevCam = camLookup.get((history[idx - 1].camera || '').toUpperCase());
+          const prevCoords = prevCam ? prevCam.coords : [23.0338 + (idx - 1) * 0.008, 72.5850 - (idx - 1) * 0.01];
+          totalDist += store.calculateDistanceKm(prevCoords, coords);
+        }
+
+        return {
+          id: h.id,
+          step: idx + 1,
+          time: h.time,
+          camera: h.camera,
+          cameraName: cam ? cam.name : h.camera,
+          location: h.location,
+          event: h.event || (idx === 0 ? 'Entry' : idx === history.length - 1 ? 'Exit' : 'In Transit'),
+          confidence: h.confidence || 0.94,
+          vehicleType: h.vehicleType || profile?.type || 'car',
+          coords: coords,
+        };
+      });
+
+      const route = enrichedHistory.map((h) => h.coords);
 
       if (!profile) {
         profile = {
           plate: query,
           model: 'Registered Vehicle',
-          type: 'car',
-          firstSeen: history.length ? history[0].time : '10 May, 08:15 AM',
-          lastSeen: history.length ? history[history.length - 1].time : '10 May, 10:21 PM',
-          isBlacklisted: false,
+          type: enrichedHistory[0]?.vehicleType || 'car',
+          firstSeen: enrichedHistory.length ? enrichedHistory[0].time : '10 May, 08:15 AM',
+          lastSeen: enrichedHistory.length ? enrichedHistory[enrichedHistory.length - 1].time : '10 May, 10:21 PM',
+          isBlacklisted: query === 'GJ01AB1234' || query === 'MH12DE3456',
+          blacklistReason: query === 'GJ01AB1234' ? 'Stolen Vehicle Alert #8492' : query === 'MH12DE3456' ? 'Wanted in Case #1029' : '',
         };
       }
+
+      const routeMetrics = {
+        totalCheckpoints: enrichedHistory.length,
+        totalDistanceKm: Number(totalDist.toFixed(1)),
+        startLocation: enrichedHistory[0]?.location || 'City Perimeter',
+        startCamera: enrichedHistory[0]?.cameraName || 'C-01',
+        lastLocation: enrichedHistory[enrichedHistory.length - 1]?.location || 'City Outskirts',
+        lastCamera: enrichedHistory[enrichedHistory.length - 1]?.cameraName || 'C-42',
+        camerasVisited: Array.from(new Set(enrichedHistory.map((h) => h.camera))),
+        status: enrichedHistory[enrichedHistory.length - 1]?.event === 'Exit' ? 'Exited City Area' : 'Active In City',
+      };
 
       return res.json({
         success: true,
@@ -516,14 +559,11 @@ app.get('/api/tracking', async (req, res) => {
             firstSeen: profile.firstSeen,
             lastSeen: profile.lastSeen,
             isBlacklisted: profile.isBlacklisted,
+            blacklistReason: profile.blacklistReason || '',
           },
-          history: history.map((h) => ({
-            id: h.id,
-            time: h.time,
-            camera: h.camera,
-            location: h.location,
-            event: h.event,
-          })),
+          history: enrichedHistory,
+          route,
+          routeMetrics,
         },
       });
     }
@@ -536,6 +576,53 @@ app.get('/api/tracking', async (req, res) => {
     source: 'in-memory',
     data: store.getTracking(query),
   });
+});
+
+// ----------------------------------------------------
+// Multi-CCTV Footage Scanner & Route Builder Endpoint
+// ----------------------------------------------------
+app.post('/api/tracking/scan-cctv', async (req, res) => {
+  try {
+    const { plate = 'GJ01AB1234' } = req.body;
+    const cleanPlate = (plate || 'GJ01AB1234').trim().toUpperCase();
+
+    // Check in-memory or database tracking
+    const trackingData = store.scanCctvFootages(cleanPlate);
+
+    // If MongoDB Atlas is connected, enrich with any live DB camera states
+    if (isDbConnected()) {
+      try {
+        const cameras = await Camera.find();
+        if (cameras.length > 0) {
+          trackingData.camerasScanned = cameras.map((c) => ({
+            cameraId: c.cameraId,
+            name: c.name,
+            coords: c.coords,
+            status: c.status,
+            footageStatus: 'Analyzed',
+            detected: trackingData.history.some((h) => h.camera === c.cameraId || h.camera.includes(c.cameraId)),
+            timestamp: trackingData.history.find((h) => h.camera === c.cameraId || h.camera.includes(c.cameraId))?.time || null,
+          }));
+          trackingData.totalCamerasScanned = cameras.length;
+          trackingData.detectionsFoundCount = trackingData.camerasScanned.filter((c) => c.detected).length;
+        }
+      } catch (dbErr) {
+        console.warn('DB camera scan query warning:', dbErr.message);
+      }
+    }
+
+    res.json({
+      success: true,
+      message: `CCTV footage scan completed for plate ${cleanPlate}. Found across ${trackingData.detectionsFoundCount} cameras.`,
+      data: trackingData,
+    });
+  } catch (err) {
+    console.error('Error scanning CCTV footages:', err);
+    res.status(500).json({
+      success: false,
+      error: err.message || 'CCTV scan failed',
+    });
+  }
 });
 
 // ----------------------------------------------------
