@@ -373,14 +373,64 @@ export async function fetchMissingPersons() {
 }
 
 export async function createMissingPerson(formData) {
+  const token = getStoredToken();
+  const headers = {};
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  const isFormData = typeof FormData !== 'undefined' && formData instanceof FormData;
+  if (!isFormData) {
+    headers['Content-Type'] = 'application/json';
+  }
+
   const res = await fetch(`${API_BASE}/missing-persons`, {
     method: 'POST',
-    body: formData,
+    headers,
+    body: isFormData ? formData : JSON.stringify(formData),
   });
 
   if (!res.ok) {
     const err = await res.json();
     throw new Error(err.error || 'Failed to register missing person');
+  }
+
+  return res.json();
+}
+
+export async function updateMissingPerson(id, formData) {
+  const token = getStoredToken();
+  const headers = {};
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  const isFormData = typeof FormData !== 'undefined' && formData instanceof FormData;
+  if (!isFormData) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  const res = await fetch(`${API_BASE}/missing-persons/${id}`, {
+    method: 'PUT',
+    headers,
+    body: isFormData ? formData : JSON.stringify(formData),
+  });
+
+  if (!res.ok) {
+    const err = await res.json();
+    throw new Error(err.error || 'Failed to update missing person');
+  }
+
+  return res.json();
+}
+
+export async function deleteMissingPerson(id) {
+  const res = await fetch(`${API_BASE}/missing-persons/${id}`, {
+    method: 'DELETE',
+    headers: getAuthHeaders(),
+  });
+
+  if (!res.ok) {
+    const err = await res.json();
+    throw new Error(err.error || 'Failed to delete missing person');
   }
 
   return res.json();

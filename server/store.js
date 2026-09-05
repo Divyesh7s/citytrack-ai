@@ -855,6 +855,41 @@ class CityTrackStore {
     return null;
   }
 
+  updateMissingPerson(id, data) {
+    const clean = String(id || '').toLowerCase().trim();
+    const index = this.missingPersons.findIndex(
+      (p) =>
+        (p.id && p.id.toLowerCase() === clean) ||
+        (p.caseId && p.caseId.toLowerCase() === clean) ||
+        (p._id && String(p._id).toLowerCase() === clean)
+    );
+    if (index === -1) return null;
+
+    const existing = this.missingPersons[index];
+    const updated = {
+      ...existing,
+      ...data,
+      age: data.age !== undefined ? Number(data.age) || existing.age : existing.age,
+      updatedAt: new Date().toISOString(),
+    };
+    this.missingPersons[index] = updated;
+    return updated;
+  }
+
+  deleteMissingPerson(id) {
+    const clean = String(id || '').toLowerCase().trim();
+    const initialLen = this.missingPersons.length;
+    this.missingPersons = this.missingPersons.filter(
+      (p) =>
+        !(
+          (p.id && p.id.toLowerCase() === clean) ||
+          (p.caseId && p.caseId.toLowerCase() === clean) ||
+          (p._id && String(p._id).toLowerCase() === clean)
+        )
+    );
+    return this.missingPersons.length < initialLen;
+  }
+
   scanCctvForMissingPerson(personId) {
     const clean = String(personId || '').toLowerCase().trim();
     const person = this.missingPersons.find(

@@ -30,11 +30,17 @@ import {
   Sliders,
   HelpCircle,
   Camera,
-  Info
+  Info,
+  Edit3,
+  AlertCircle,
+  X,
+  Save
 } from 'lucide-react';
 import {
   fetchMissingPersons,
   createMissingPerson,
+  updateMissingPerson,
+  deleteMissingPerson,
   updateMissingPersonStatus,
   scanCctvForMissingPerson
 } from '../services/api';
@@ -134,7 +140,43 @@ export default function MissingPersonsView() {
   const [matchAlert, setMatchAlert] = useState(null);
   const [dispatchStatus, setDispatchStatus] = useState(null);
 
+  // Edit Modal state
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [editingPerson, setEditingPerson] = useState(null);
+  const [isEditing, setIsEditing] = useState(false);
+  const [editDragging, setEditDragging] = useState(false);
+  const [editForm, setEditForm] = useState({
+    name: '',
+    age: '',
+    gender: 'Male',
+    urgency: 'Critical',
+    lastKnownLocation: 'C-01 SG Highway',
+    lastSeenDate: '',
+    contactNumber: '',
+    caseNotes: '',
+    status: 'SEARCHING',
+  });
+  const [editSelectedFile, setEditSelectedFile] = useState(null);
+  const [editPreviewUrl, setEditPreviewUrl] = useState('');
+  const [editImageMeta, setEditImageMeta] = useState(null);
+  const editFileInputRef = useRef(null);
+
+  // Delete Confirmation Modal state
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deletingPerson, setDeletingPerson] = useState(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  // Toast Notification state
+  const [toast, setToast] = useState(null);
+
   const fileInputRef = useRef(null);
+
+  const showToast = (message, type = 'success') => {
+    setToast({ message, type });
+    setTimeout(() => {
+      setToast(null);
+    }, 4500);
+  };
 
   // Load initial persons list
   const loadData = async () => {
@@ -177,6 +219,34 @@ export default function MissingPersonsView() {
     setShowEnrollModal(true);
   };
 
+  // Open Edit Modal
+  const handleOpenEditModal = (person) => {
+    playCyberBeep(1100, 'sine', 0.05);
+    setEditingPerson(person);
+    setEditForm({
+      name: person.name || '',
+      age: String(person.age || 20),
+      gender: person.gender || 'Male',
+      urgency: person.urgency || 'Critical',
+      lastKnownLocation: person.lastKnownLocation || 'C-01 SG Highway',
+      lastSeenDate: person.lastSeenDate || '',
+      contactNumber: person.contactNumber || '',
+      caseNotes: person.caseNotes || '',
+      status: person.status || 'SEARCHING',
+    });
+    setEditSelectedFile(null);
+    setEditPreviewUrl(person.photoUrl || '');
+    setEditImageMeta(null);
+    setShowEditModal(true);
+  };
+
+  // Open Delete Confirmation Modal
+  const handleOpenDeleteModal = (person) => {
+    playCyberBeep(700, 'sawtooth', 0.08);
+    setDeletingPerson(person);
+    setShowDeleteModal(true);
+  };
+
   // Handle File selection from input
   const handleFileChange = (e) => {
     const file = e.target.files?.[0];
@@ -190,6 +260,26 @@ export default function MissingPersonsView() {
     const objectUrl = URL.createObjectURL(file);
     setPreviewUrl(objectUrl);
     setImageMeta({
+      name: file.name,
+      size: (file.size / 1024).toFixed(1) + ' KB',
+      type: file.type || 'image/jpeg'
+    });
+    playCyberBeep(1300, 'sine', 0.06);
+  };
+
+  // Handle Edit File selection
+  const handleEditFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      processEditSelectedFile(file);
+    }
+  };
+
+  const processEditSelectedFile = (file) => {
+    setEditSelectedFile(file);
+    const objectUrl = URL.createObjectURL(file);
+    setEditPreviewUrl(objectUrl);
+    setEditImageMeta({
       name: file.name,
       size: (file.size / 1024).toFixed(1) + ' KB',
       type: file.type || 'image/jpeg'
@@ -213,6 +303,25 @@ export default function MissingPersonsView() {
     const file = e.dataTransfer.files?.[0];
     if (file && file.type.startsWith('image/')) {
       processSelectedFile(file);
+    }
+  };
+
+  // Edit Drag & Drop handlers
+  const handleEditDragOver = (e) => {
+    e.preventDefault();
+    setEditDragging(true);
+  };
+
+  const handleEditDragLeave = () => {
+    setEditDragging(false);
+  };
+
+  const handleEditDrop = (e) => {
+    e.preventDefault();
+    setEditDragging(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file && file.type.startsWith('image/')) {
+      processEditSelectedFile(file);
     }
   };
 
@@ -258,6 +367,16 @@ export default function MissingPersonsView() {
     });
   };
 
+  // Append Quick Tag to Edit Case Notes
+  const handleAddEditTag = (tag) => {
+    playCyberBeep(1000, 'sine', 0.03);
+    setEditForm((prev) => {
+      const existing = prev.caseNotes.trim();
+      const newNotes = existing ? `${existing}, ${tag}` : tag;
+      return { ...prev, caseNotes: newNotes };
+    });
+  };
+
   // Submit Enrollment
   const handleEnrollSubmit = async (e) => {
     e.preventDefault();
@@ -285,12 +404,74 @@ export default function MissingPersonsView() {
       await createMissingPerson(formData);
       playCyberBeep(1400, 'sine', 0.1);
       setShowEnrollModal(false);
+      showToast(`Missing person case registered successfully!`, 'success');
       await loadData();
     } catch (err) {
       console.error('Enrollment error:', err);
-      alert(`Enrollment failed: ${err.message}`);
+      showToast(`Enrollment failed: ${err.message}`, 'error');
     } finally {
       setEnrolling(false);
+    }
+  };
+
+  // Submit Edit Details & Photo
+  const handleEditSubmit = async (e) => {
+    e.preventDefault();
+    if (!editForm.name) {
+      alert('Please provide the missing person full name.');
+      return;
+    }
+
+    setIsEditing(true);
+    playCyberBeep(900, 'triangle', 0.08);
+
+    try {
+      const formData = new FormData();
+      formData.append('name', editForm.name);
+      formData.append('age', editForm.age || '20');
+      formData.append('gender', editForm.gender);
+      formData.append('lastKnownLocation', editForm.lastKnownLocation);
+      formData.append('lastSeenDate', editForm.lastSeenDate);
+      formData.append('contactNumber', editForm.contactNumber);
+      formData.append('caseNotes', editForm.caseNotes);
+      formData.append('status', editForm.status);
+      if (editSelectedFile) {
+        formData.append('photo', editSelectedFile);
+      }
+
+      const targetId = editingPerson.id || editingPerson.caseId || editingPerson._id;
+      await updateMissingPerson(targetId, formData);
+      playCyberBeep(1400, 'sine', 0.1);
+      setShowEditModal(false);
+      showToast(`Case ${editingPerson.caseId || ''} updated successfully!`, 'success');
+      await loadData();
+    } catch (err) {
+      console.error('Edit error:', err);
+      showToast(`Update failed: ${err.message}`, 'error');
+    } finally {
+      setIsEditing(false);
+    }
+  };
+
+  // Confirm and Execute Deletion
+  const handleConfirmDelete = async () => {
+    if (!deletingPerson) return;
+    setIsDeleting(true);
+    playCyberBeep(650, 'sawtooth', 0.12);
+
+    try {
+      const targetId = deletingPerson.id || deletingPerson.caseId || deletingPerson._id;
+      await deleteMissingPerson(targetId);
+      playCyberBeep(1300, 'sine', 0.1);
+      setShowDeleteModal(false);
+      showToast(`Target case ${deletingPerson.caseId} deleted permanently.`, 'success');
+      setDeletingPerson(null);
+      await loadData();
+    } catch (err) {
+      console.error('Delete error:', err);
+      showToast(`Delete failed: ${err.message}`, 'error');
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -412,7 +593,7 @@ export default function MissingPersonsView() {
 
   return (
     <div className="content-body" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      {/* Dynamic Laser Scanning Keyframes for HUD */}
+      {/* Dynamic Laser Scanning Keyframes for HUD & High-Contrast Form Inputs */}
       <style>{`
         @keyframes scanVertical {
           0% { top: 0%; opacity: 0.8; }
@@ -445,7 +626,72 @@ export default function MissingPersonsView() {
           border-bottom: 2px solid var(--cyber-cyan);
           border-right: 2px solid var(--cyber-cyan);
         }
+        /* Explicit high-contrast input styles */
+        .custom-input, .custom-select, input[type="text"], input[type="number"], textarea, select {
+          color: #ffffff !important;
+          background-color: rgba(3, 7, 18, 0.95) !important;
+          border: 1px solid rgba(56, 189, 248, 0.5) !important;
+          border-radius: 4px !important;
+          outline: none !important;
+          box-sizing: border-box !important;
+        }
+        .custom-input::placeholder, textarea::placeholder {
+          color: rgba(148, 163, 184, 0.75) !important;
+        }
+        .custom-input:focus, .custom-select:focus, textarea:focus, select:focus {
+          border-color: #00f0ff !important;
+          box-shadow: 0 0 12px rgba(0, 240, 255, 0.4) !important;
+        }
+        select option {
+          background-color: #0b1120 !important;
+          color: #ffffff !important;
+        }
       `}</style>
+
+      {/* Toast Notification HUD Banner */}
+      {toast && (
+        <div
+          style={{
+            position: 'fixed',
+            top: 24,
+            right: 24,
+            zIndex: 99999,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            padding: '12px 18px',
+            borderRadius: 6,
+            background: toast.type === 'error' ? 'rgba(30, 10, 18, 0.98)' : 'rgba(8, 26, 24, 0.98)',
+            border: toast.type === 'error' ? '1px solid var(--cyber-pink)' : '1px solid var(--cyber-green)',
+            boxShadow: toast.type === 'error' ? '0 0 25px rgba(255, 0, 85, 0.4)' : '0 0 25px rgba(0, 255, 102, 0.4)',
+            color: '#ffffff',
+            fontSize: '12px',
+            fontWeight: '700',
+            animation: 'pulseGlow 2s infinite ease-in-out',
+          }}
+          className="cyber-mono"
+        >
+          {toast.type === 'error' ? (
+            <AlertTriangle size={18} color="var(--cyber-pink)" />
+          ) : (
+            <CheckCircle2 size={18} color="var(--cyber-green)" />
+          )}
+          <span>{toast.message}</span>
+          <button
+            onClick={() => setToast(null)}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: 'var(--text-muted)',
+              cursor: 'pointer',
+              marginLeft: 8,
+              fontSize: '14px',
+            }}
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       {/* Top Banner & Telemetry Bar */}
       <div className="section-top-bar" style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 16 }}>
@@ -1056,18 +1302,20 @@ export default function MissingPersonsView() {
                 {/* Card Action Controls */}
                 <div
                   style={{
-                    padding: '12px 16px',
-                    background: 'rgba(3, 7, 18, 0.6)',
+                    padding: '10px 14px',
+                    background: 'rgba(3, 7, 18, 0.75)',
                     borderTop: '1px solid var(--border-subtle)',
                     display: 'flex',
-                    gap: 8,
+                    flexWrap: 'wrap',
+                    gap: 6,
                   }}
                 >
                   <button
                     onClick={() => handleStartScan(person)}
                     className="btn-primary"
                     style={{
-                      flex: 1,
+                      flex: '1 1 auto',
+                      minWidth: '130px',
                       background: 'rgba(0, 240, 255, 0.15)',
                       borderColor: 'var(--cyber-cyan)',
                       color: 'var(--cyber-cyan)',
@@ -1076,22 +1324,64 @@ export default function MissingPersonsView() {
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      gap: 6,
+                      gap: 5,
+                      padding: '7px 10px',
                     }}
                   >
-                    <Crosshair size={14} />
-                    SCAN ALL CCTV FEEDS
+                    <Crosshair size={13} />
+                    SCAN CCTV FEEDS
+                  </button>
+
+                  <button
+                    onClick={() => handleOpenEditModal(person)}
+                    className="btn-secondary"
+                    style={{
+                      fontSize: '10px',
+                      color: 'var(--cyber-cyan)',
+                      borderColor: 'rgba(0, 240, 255, 0.4)',
+                      background: 'rgba(0, 240, 255, 0.08)',
+                      padding: '6px 9px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 4,
+                      cursor: 'pointer',
+                    }}
+                    title="Edit details & update photo"
+                  >
+                    <Edit3 size={12} />
+                    EDIT
+                  </button>
+
+                  <button
+                    onClick={() => handleOpenDeleteModal(person)}
+                    className="btn-secondary"
+                    style={{
+                      fontSize: '10px',
+                      color: 'var(--cyber-pink)',
+                      borderColor: 'rgba(255, 0, 85, 0.4)',
+                      background: 'rgba(255, 0, 85, 0.08)',
+                      padding: '6px 9px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 4,
+                      cursor: 'pointer',
+                    }}
+                    title="Delete record & photo from system"
+                  >
+                    <Trash2 size={12} />
+                    DELETE
                   </button>
 
                   {isLocated ? (
                     <button
-                      onClick={() => handleStatusChange(person.id || person.caseId, 'SEARCHING')}
+                      onClick={() => handleStatusChange(person.id || person.caseId || person._id, 'SEARCHING')}
                       className="btn-secondary"
                       style={{
                         fontSize: '10px',
                         color: 'var(--cyber-amber)',
                         borderColor: 'var(--cyber-amber)',
-                        padding: '6px 10px',
+                        padding: '6px 8px',
+                        cursor: 'pointer',
                       }}
                       title="Reopen search radar"
                     >
@@ -1099,17 +1389,18 @@ export default function MissingPersonsView() {
                     </button>
                   ) : (
                     <button
-                      onClick={() => handleStatusChange(person.id || person.caseId, 'LOCATED')}
+                      onClick={() => handleStatusChange(person.id || person.caseId || person._id, 'LOCATED')}
                       className="btn-secondary"
                       style={{
                         fontSize: '10px',
                         color: 'var(--cyber-green)',
                         borderColor: 'var(--cyber-green)',
-                        padding: '6px 10px',
+                        padding: '6px 8px',
+                        cursor: 'pointer',
                       }}
                       title="Mark located and close active search"
                     >
-                      MARK LOCATED
+                      LOCATED
                     </button>
                   )}
                 </div>
@@ -2433,6 +2724,708 @@ export default function MissingPersonsView() {
                 style={{ fontSize: '11px' }}
               >
                 DISMISS HUD ALARM
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================ */}
+      {/* EDIT MISSING PERSON DOSSIER & PHOTO MODAL                    */}
+      {/* ============================================================ */}
+      {showEditModal && editingPerson && (
+        <div className="modal-overlay" style={{ zIndex: 10000, padding: '16px' }}>
+          <div
+            className="modal-content cyber-corner-box"
+            style={{
+              maxWidth: '860px',
+              width: '100%',
+              maxHeight: '92vh',
+              display: 'flex',
+              flexDirection: 'column',
+              background: 'linear-gradient(180deg, rgba(8, 15, 33, 0.98), rgba(4, 8, 20, 0.99))',
+              border: '1px solid var(--cyber-cyan)',
+              boxShadow: '0 0 40px rgba(0, 240, 255, 0.3), inset 0 0 20px rgba(0, 240, 255, 0.08)',
+              padding: 0,
+              overflow: 'hidden',
+              borderRadius: 8,
+            }}
+          >
+            {/* Modal Top Bar HUD */}
+            <div
+              style={{
+                padding: '14px 20px',
+                background: 'linear-gradient(90deg, rgba(0, 240, 255, 0.2), rgba(255, 183, 0, 0.15))',
+                borderBottom: '1px solid var(--border-color)',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <div
+                  style={{
+                    background: 'rgba(0, 240, 255, 0.25)',
+                    color: 'var(--cyber-cyan)',
+                    padding: '8px',
+                    borderRadius: 4,
+                    border: '1px solid var(--cyber-cyan)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Edit3 size={20} />
+                </div>
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <span
+                      className="cyber-mono"
+                      style={{
+                        background: 'rgba(0, 240, 255, 0.2)',
+                        color: 'var(--cyber-cyan)',
+                        padding: '1px 6px',
+                        borderRadius: 3,
+                        fontSize: '9px',
+                        fontWeight: '800',
+                      }}
+                    >
+                      DOSSIER MODIFIER
+                    </span>
+                    <span className="cyber-mono" style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                      CASE: <b style={{ color: 'var(--cyber-cyan)' }}>{editingPerson.caseId}</b>
+                    </span>
+                  </div>
+                  <h3 className="cyber-mono" style={{ margin: '3px 0 0 0', fontSize: '15px', fontWeight: '900', color: '#ffffff', letterSpacing: '0.5px' }}>
+                    EDIT MISSING PERSON DETAILS & BIOMETRIC PHOTO
+                  </h3>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playCyberBeep(800, 'sine', 0.04);
+                    setShowEditModal(false);
+                  }}
+                  style={{
+                    background: 'rgba(0, 240, 255, 0.15)',
+                    border: '1px solid var(--cyber-cyan)',
+                    borderRadius: 4,
+                    width: 30,
+                    height: 30,
+                    cursor: 'pointer',
+                    color: '#ffffff',
+                    fontWeight: '800',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    transition: 'all 0.2s',
+                  }}
+                  title="Close Modal"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+
+            {/* Main Form Scrollable Container */}
+            <form
+              onSubmit={handleEditSubmit}
+              style={{
+                flex: 1,
+                overflowY: 'auto',
+                padding: '20px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 16,
+              }}
+            >
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '300px 1fr',
+                  gap: 20,
+                }}
+              >
+                {/* LEFT COLUMN: BIO-OPTIC SCANNER & PHOTO CHANGER */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  <div className="cyber-mono" style={{ fontSize: '11px', fontWeight: '800', color: 'var(--cyber-cyan)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <Crosshair size={13} /> PORTRAIT PHOTO UPDATE
+                  </div>
+
+                  {/* Dropzone Container */}
+                  <div
+                    onDragOver={handleEditDragOver}
+                    onDragLeave={handleEditDragLeave}
+                    onDrop={handleEditDrop}
+                    onClick={() => editFileInputRef.current?.click()}
+                    style={{
+                      position: 'relative',
+                      height: '280px',
+                      background: editDragging
+                        ? 'rgba(0, 240, 255, 0.15)'
+                        : 'rgba(3, 7, 18, 0.85)',
+                      border: editDragging
+                        ? '2px solid var(--cyber-cyan)'
+                        : editSelectedFile
+                        ? '1px solid var(--cyber-green)'
+                        : '1px solid var(--border-color)',
+                      borderRadius: 6,
+                      overflow: 'hidden',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      transition: 'all 0.2s ease',
+                      boxShadow: editSelectedFile ? '0 0 20px rgba(0, 255, 102, 0.15)' : 'none',
+                    }}
+                  >
+                    <input
+                      type="file"
+                      ref={editFileInputRef}
+                      onChange={handleEditFileChange}
+                      accept="image/*"
+                      style={{ display: 'none' }}
+                    />
+
+                    {editPreviewUrl ? (
+                      <div style={{ width: '100%', height: '100%', position: 'relative' }}>
+                        <img
+                          src={editPreviewUrl}
+                          alt="Face Preview"
+                          style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                          onError={(e) => {
+                            e.target.src = 'https://images.unsplash.com/photo-1544717305-2782549b5136?w=200&q=80';
+                          }}
+                        />
+
+                        {/* Scanner overlay */}
+                        <div
+                          style={{
+                            position: 'absolute',
+                            left: 0,
+                            right: 0,
+                            height: '3px',
+                            background: 'linear-gradient(90deg, transparent, var(--cyber-cyan), var(--cyber-pink), transparent)',
+                            boxShadow: '0 0 10px var(--cyber-cyan)',
+                            animation: 'scanVertical 2.2s infinite ease-in-out',
+                            pointerEvents: 'none',
+                          }}
+                        />
+
+                        {/* Bottom Overlay Pill */}
+                        <div
+                          className="cyber-mono"
+                          style={{
+                            position: 'absolute',
+                            bottom: 8,
+                            left: 8,
+                            right: 8,
+                            background: 'rgba(3, 7, 18, 0.9)',
+                            border: editSelectedFile ? '1px solid var(--cyber-green)' : '1px solid var(--cyber-cyan)',
+                            padding: '4px 8px',
+                            borderRadius: 4,
+                            fontSize: '9px',
+                            color: editSelectedFile ? 'var(--cyber-green)' : 'var(--cyber-cyan)',
+                            textAlign: 'center',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 6,
+                          }}
+                        >
+                          <CheckCircle2 size={12} color={editSelectedFile ? 'var(--cyber-green)' : 'var(--cyber-cyan)'} />
+                          {editSelectedFile ? 'NEW PHOTO READY FOR ENCODING' : 'CLICK OR DROP TO REPLACE PHOTO'}
+                        </div>
+                      </div>
+                    ) : (
+                      <div style={{ textAlign: 'center', padding: '20px' }}>
+                        <Upload size={24} color="var(--cyber-cyan)" style={{ margin: '0 auto 8px' }} />
+                        <div className="cyber-mono" style={{ fontSize: '11px', color: '#fff' }}>CLICK TO UPLOAD PHOTO</div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Photo details & Revert Action */}
+                  {editSelectedFile && (
+                    <div
+                      style={{
+                        background: 'rgba(3, 7, 18, 0.7)',
+                        border: '1px solid var(--border-subtle)',
+                        borderRadius: 4,
+                        padding: '8px 12px',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                      }}
+                    >
+                      <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '180px' }}>
+                        <div className="cyber-mono" style={{ fontSize: '10px', color: '#ffffff', fontWeight: '700' }}>
+                          {editImageMeta?.name || 'new_photo.jpg'}
+                        </div>
+                        <div className="cyber-mono" style={{ fontSize: '9px', color: 'var(--cyber-green)' }}>
+                          ● Replacement file ready
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setEditSelectedFile(null);
+                          setEditPreviewUrl(editingPerson.photoUrl || '');
+                          setEditImageMeta(null);
+                          playCyberBeep(700, 'sine', 0.04);
+                        }}
+                        style={{
+                          background: 'rgba(255, 0, 85, 0.15)',
+                          border: '1px solid rgba(255, 0, 85, 0.4)',
+                          color: 'var(--cyber-pink)',
+                          borderRadius: 3,
+                          padding: '4px 6px',
+                          cursor: 'pointer',
+                          fontSize: '10px',
+                        }}
+                        title="Revert to original photo"
+                      >
+                        REVERT
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* RIGHT COLUMN: FIELDS */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  {/* Fieldset 1: Identity & Demographics */}
+                  <div
+                    style={{
+                      background: 'rgba(8, 15, 33, 0.7)',
+                      border: '1px solid var(--border-subtle)',
+                      borderRadius: 6,
+                      padding: '14px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 12,
+                    }}
+                  >
+                    <div className="cyber-mono" style={{ fontSize: '11px', fontWeight: '800', color: 'var(--cyber-cyan)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <Users size={13} /> 01 // SUBJECT IDENTIFICATION
+                    </div>
+
+                    <div>
+                      <label className="cyber-mono" style={{ fontSize: '10px', color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>
+                        FULL LEGAL NAME *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={editForm.name}
+                        onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                        className="custom-input"
+                        style={{
+                          width: '100%',
+                          fontSize: '12px',
+                          fontWeight: '600',
+                          padding: '8px 12px',
+                          color: '#ffffff',
+                          background: 'rgba(3, 7, 18, 0.95)',
+                          border: '1px solid rgba(56, 189, 248, 0.5)',
+                        }}
+                      />
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '130px 1fr', gap: 12 }}>
+                      <div>
+                        <label className="cyber-mono" style={{ fontSize: '10px', color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>
+                          AGE (YEARS)
+                        </label>
+                        <input
+                          type="number"
+                          value={editForm.age}
+                          onChange={(e) => setEditForm({ ...editForm, age: e.target.value })}
+                          className="custom-input"
+                          style={{
+                            width: '100%',
+                            fontSize: '12px',
+                            fontWeight: '600',
+                            padding: '8px 12px',
+                            color: '#ffffff',
+                            background: 'rgba(3, 7, 18, 0.95)',
+                            border: '1px solid rgba(56, 189, 248, 0.5)',
+                          }}
+                        />
+                      </div>
+
+                      <div>
+                        <label className="cyber-mono" style={{ fontSize: '10px', color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>
+                          GENDER CLASSIFICATION
+                        </label>
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          {['Male', 'Female', 'Other'].map((g) => {
+                            const isSelected = editForm.gender === g;
+                            return (
+                              <button
+                                key={g}
+                                type="button"
+                                onClick={() => {
+                                  playCyberBeep(950, 'sine', 0.03);
+                                  setEditForm({ ...editForm, gender: g });
+                                }}
+                                className="cyber-mono"
+                                style={{
+                                  flex: 1,
+                                  padding: '7px 0',
+                                  fontSize: '11px',
+                                  fontWeight: '700',
+                                  cursor: 'pointer',
+                                  borderRadius: 4,
+                                  border: isSelected ? '1px solid var(--cyber-cyan)' : '1px solid var(--border-subtle)',
+                                  background: isSelected ? 'rgba(0, 240, 255, 0.2)' : 'rgba(3, 7, 18, 0.7)',
+                                  color: isSelected ? 'var(--cyber-cyan)' : 'var(--text-muted)',
+                                }}
+                              >
+                                {g.toUpperCase()}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="cyber-mono" style={{ fontSize: '10px', color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>
+                        RADAR SEARCH STATUS
+                      </label>
+                      <div style={{ display: 'flex', gap: 10 }}>
+                        {[
+                          { id: 'SEARCHING', label: 'ACTIVE SEARCH RADAR', color: 'var(--cyber-pink)' },
+                          { id: 'LOCATED', label: 'LOCATED / RESOLVED', color: 'var(--cyber-green)' }
+                        ].map((s) => {
+                          const active = editForm.status === s.id;
+                          return (
+                            <button
+                              key={s.id}
+                              type="button"
+                              onClick={() => {
+                                playCyberBeep(1000, 'sine', 0.04);
+                                setEditForm({ ...editForm, status: s.id });
+                              }}
+                              className="cyber-mono"
+                              style={{
+                                flex: 1,
+                                padding: '8px 12px',
+                                fontSize: '10px',
+                                fontWeight: '800',
+                                borderRadius: 4,
+                                cursor: 'pointer',
+                                border: active ? `1px solid ${s.color}` : '1px solid var(--border-subtle)',
+                                background: active ? 'rgba(3, 7, 18, 0.9)' : 'rgba(3, 7, 18, 0.5)',
+                                color: active ? s.color : 'var(--text-muted)',
+                              }}
+                            >
+                              {s.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Fieldset 2: Location & Contact */}
+                  <div
+                    style={{
+                      background: 'rgba(8, 15, 33, 0.7)',
+                      border: '1px solid var(--border-subtle)',
+                      borderRadius: 6,
+                      padding: '14px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 12,
+                    }}
+                  >
+                    <div className="cyber-mono" style={{ fontSize: '11px', fontWeight: '800', color: 'var(--cyber-cyan)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <MapPin size={13} /> 02 // LOCATION & CONTACT
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr', gap: 12 }}>
+                      <div>
+                        <label className="cyber-mono" style={{ fontSize: '10px', color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>
+                          LAST KNOWN CCTV NODE / SECTOR
+                        </label>
+                        <select
+                          value={editForm.lastKnownLocation}
+                          onChange={(e) => setEditForm({ ...editForm, lastKnownLocation: e.target.value })}
+                          className="custom-select"
+                          style={{
+                            width: '100%',
+                            fontSize: '11px',
+                            color: '#ffffff',
+                            background: 'rgba(3, 7, 18, 0.95)',
+                            border: '1px solid rgba(56, 189, 248, 0.5)',
+                          }}
+                        >
+                          <option value="C-01 SG Highway">🟢 C-01 SG Highway (Sarkhej-Gandhinagar)</option>
+                          <option value="C-02 Prahladnagar">🟢 C-02 Prahladnagar (Corporate Rd)</option>
+                          <option value="C-06 Vastrapur">🟢 C-06 Vastrapur Lake Junction</option>
+                          <option value="C-12 Vastrapur Lake">🟢 C-12 Vastrapur Sector 2</option>
+                          <option value="C-18 Prahladnagar Garden">🟢 C-18 Prahladnagar Garden</option>
+                          <option value="C-27 Ellisbridge">🟢 C-27 Ellisbridge / Riverfront</option>
+                          <option value="C-33 Kalupur Station">🟢 C-33 Kalupur Railway Station</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="cyber-mono" style={{ fontSize: '10px', color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>
+                          LAST SEEN TIME
+                        </label>
+                        <input
+                          type="text"
+                          value={editForm.lastSeenDate}
+                          onChange={(e) => setEditForm({ ...editForm, lastSeenDate: e.target.value })}
+                          className="custom-input"
+                          style={{
+                            width: '100%',
+                            fontSize: '11px',
+                            padding: '8px 12px',
+                            color: '#ffffff',
+                            background: 'rgba(3, 7, 18, 0.95)',
+                            border: '1px solid rgba(56, 189, 248, 0.5)',
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="cyber-mono" style={{ fontSize: '10px', color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>
+                        EMERGENCY CONTACT #
+                      </label>
+                      <input
+                        type="text"
+                        value={editForm.contactNumber}
+                        onChange={(e) => setEditForm({ ...editForm, contactNumber: e.target.value })}
+                        className="custom-input"
+                        style={{
+                          width: '100%',
+                          fontSize: '11px',
+                          padding: '8px 12px',
+                          color: '#ffffff',
+                          background: 'rgba(3, 7, 18, 0.95)',
+                          border: '1px solid rgba(56, 189, 248, 0.5)',
+                        }}
+                      />
+                    </div>
+
+                    <div>
+                      <label className="cyber-mono" style={{ fontSize: '10px', color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>
+                        CASE NOTES & CLOTHING DESCRIPTION
+                      </label>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginBottom: 8 }}>
+                        {QUICK_TAGS.map((tag) => (
+                          <button
+                            key={tag}
+                            type="button"
+                            onClick={() => handleAddEditTag(tag)}
+                            className="cyber-mono"
+                            style={{
+                              background: 'rgba(0, 240, 255, 0.08)',
+                              border: '1px solid rgba(0, 240, 255, 0.25)',
+                              color: 'var(--cyber-cyan)',
+                              padding: '2px 7px',
+                              borderRadius: 3,
+                              fontSize: '9px',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            + {tag}
+                          </button>
+                        ))}
+                      </div>
+                      <textarea
+                        rows={2}
+                        value={editForm.caseNotes}
+                        onChange={(e) => setEditForm({ ...editForm, caseNotes: e.target.value })}
+                        className="custom-input"
+                        style={{
+                          width: '100%',
+                          fontSize: '11px',
+                          resize: 'vertical',
+                          padding: '8px 10px',
+                          color: '#ffffff',
+                          background: 'rgba(3, 7, 18, 0.95)',
+                          border: '1px solid rgba(56, 189, 248, 0.5)',
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Bottom Footer Buttons */}
+              <div
+                style={{
+                  marginTop: 10,
+                  paddingTop: 14,
+                  borderTop: '1px solid var(--border-subtle)',
+                  display: 'flex',
+                  justifyContent: 'flex-end',
+                  gap: 10,
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => setShowEditModal(false)}
+                  className="btn-secondary"
+                  style={{ fontSize: '11px', padding: '8px 16px', cursor: 'pointer' }}
+                >
+                  CANCEL
+                </button>
+
+                <button
+                  type="submit"
+                  disabled={isEditing}
+                  className="btn-primary"
+                  style={{
+                    background: 'linear-gradient(135deg, rgba(0, 240, 255, 0.4), rgba(0, 255, 102, 0.4))',
+                    borderColor: 'var(--cyber-cyan)',
+                    color: '#ffffff',
+                    fontSize: '11px',
+                    fontWeight: '800',
+                    padding: '8px 20px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    boxShadow: '0 0 20px rgba(0, 240, 255, 0.3)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {isEditing ? (
+                    <>
+                      <Loader2 size={15} className="spin" color="var(--cyber-cyan)" />
+                      UPDATING CASE DOSSIER...
+                    </>
+                  ) : (
+                    <>
+                      <Save size={15} color="var(--cyber-cyan)" />
+                      SAVE DOSSIER CHANGES
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================ */}
+      {/* DELETE CONFIRMATION DIALOG MODAL                             */}
+      {/* ============================================================ */}
+      {showDeleteModal && deletingPerson && (
+        <div className="modal-overlay" style={{ zIndex: 12000, padding: '16px' }}>
+          <div
+            className="modal-content cyber-corner-box"
+            style={{
+              maxWidth: '480px',
+              width: '100%',
+              background: 'rgba(8, 15, 33, 0.98)',
+              border: '2px solid var(--cyber-pink)',
+              boxShadow: '0 0 35px rgba(255, 0, 85, 0.4), inset 0 0 15px rgba(255, 0, 85, 0.1)',
+              padding: '24px',
+              borderRadius: 8,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+              <div
+                style={{
+                  background: 'rgba(255, 0, 85, 0.2)',
+                  color: 'var(--cyber-pink)',
+                  padding: '10px',
+                  borderRadius: '50%',
+                  border: '1px solid var(--cyber-pink)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Trash2 size={24} />
+              </div>
+              <div>
+                <h3 className="cyber-mono" style={{ margin: 0, fontSize: '15px', fontWeight: '900', color: 'var(--cyber-pink)' }}>
+                  TERMINATE TARGET DOSSIER?
+                </h3>
+                <span className="cyber-mono" style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                  IRREVERSIBLE REGISTRY DELETION
+                </span>
+              </div>
+            </div>
+
+            <div
+              style={{
+                background: 'rgba(3, 7, 18, 0.8)',
+                border: '1px solid var(--border-subtle)',
+                borderRadius: 6,
+                padding: '12px 16px',
+                marginBottom: 16,
+              }}
+            >
+              <div className="cyber-mono" style={{ fontSize: '13px', fontWeight: '800', color: '#ffffff', marginBottom: 4 }}>
+                {deletingPerson.name}
+              </div>
+              <div className="cyber-mono" style={{ fontSize: '11px', color: 'var(--cyber-cyan)' }}>
+                CASE: {deletingPerson.caseId} • AGE {deletingPerson.age || 20}
+              </div>
+              <div className="cyber-mono" style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: 4 }}>
+                LOCATION: {deletingPerson.lastKnownLocation || 'C-01 SG Highway'}
+              </div>
+            </div>
+
+            <p className="cyber-mono" style={{ fontSize: '11px', color: 'var(--text-secondary)', lineHeight: 1.5, marginBottom: 20 }}>
+              This will permanently delete this missing person case from the database and remove any uploaded biometric portrait photos from server storage.
+            </p>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={() => setShowDeleteModal(false)}
+                className="btn-secondary"
+                style={{ fontSize: '11px', padding: '8px 16px', cursor: 'pointer' }}
+              >
+                CANCEL / ABORT
+              </button>
+
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={handleConfirmDelete}
+                className="btn-primary"
+                style={{
+                  background: 'rgba(255, 0, 85, 0.3)',
+                  borderColor: 'var(--cyber-pink)',
+                  color: '#ffffff',
+                  fontSize: '11px',
+                  fontWeight: '800',
+                  padding: '8px 18px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  boxShadow: '0 0 15px rgba(255, 0, 85, 0.35)',
+                  cursor: 'pointer',
+                }}
+              >
+                {isDeleting ? (
+                  <>
+                    <Loader2 size={14} className="spin" />
+                    DELETING DOSSIER...
+                  </>
+                ) : (
+                  <>
+                    <Trash2 size={14} color="var(--cyber-pink)" />
+                    CONFIRM TERMINATION
+                  </>
+                )}
               </button>
             </div>
           </div>

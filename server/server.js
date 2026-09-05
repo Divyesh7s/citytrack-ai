@@ -116,6 +116,21 @@ const upload = multer({ storage });
 app.use(cors());
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
+app.use('/uploads', express.static(uploadDir));
+
+function deleteUploadedPhoto(photoUrl) {
+  if (photoUrl && typeof photoUrl === 'string' && photoUrl.startsWith('/uploads/')) {
+    const filename = path.basename(photoUrl);
+    const filePath = path.join(uploadDir, filename);
+    if (fs.existsSync(filePath)) {
+      try {
+        fs.unlinkSync(filePath);
+      } catch (e) {
+        console.warn('Failed to delete uploaded photo file:', filePath, e.message);
+      }
+    }
+  }
+}
 
 // ----------------------------------------------------
 // Root Landing Route
@@ -1152,6 +1167,167 @@ app.put('/api/missing-persons/:id/status', async (req, res) => {
   } catch (err) {
     console.error('Error updating missing person status:', err);
     res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.put('/api/missing-persons/:id', upload.single('photo'), async (req, res) => {
+  try {
+    const { id } = req.params;
+    const {
+      name,
+      age,
+      gender,
+      lastKnownLocation,
+      lastSeenDate,
+      contactNumber,
+      caseNotes,
+      status,
+    } = req.body;
+
+    // Find existing record first to handle old photo cleanup if replacing
+    let existing = null;
+    if (isDbConnected()) {
+      if (id.startsWith('mp-') || id.startsWith('CASE-')) {
+        existing = await MissingPerson.findOne({ $or: [{ id }, { caseId: id }] });
+      } else {
+        existing = await MissingPerson.findOne({ $or: [{ _id: id }, { caseId: id }] }).catch(() => null);
+      }
+    }
+    if (!existing) {
+      existing = store.missingPersons.find((p) => p.id === id || p.caseId === id || String(p._id) === id);
+    }
+
+    if (!existing) {
+      if (req.file && fs.existsSync(req.file.path)) {
+        fs.unlinkSync(req.file.path);
+      }
+      return res.status(404).json({ success: false, error: 'Missing person record not found.' });
+    }
+
+    const updateFields = {};
+    if (name !== undefined) updateFields.name = name.trim();
+    if (age !== undefined) updateFields.age = Number(age) || existing.age;
+    if (gender !== undefined) updateFields.gender = gender;
+    if (lastKnownLocation !== undefined) updateFields.lastKnownLocation = lastKnownLocation;
+    if (lastSeenDate !== undefined) updateFields.lastSeenDate = lastSeenDate;
+    if (contactNumber !== undefined) updateFields.contactNumber = contactNumber;
+    if (caseNotes !== undefined) updateFields.caseNotes = caseNotes;
+    if (status !== undefined) updateFields.status = status;
+
+    if (req.file) {
+      const newPhotoUrl = `/uploads/${req.file.filename}`;
+      let newFaceCropUrl = newPhotoUrl;
+      let newFaceEmbedding = [];
+
+      try {
+        const pyRes = await fetch(`${PYTHON_AI_URL}/extract-face-embedding`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ image_path: req.file.path }),
+        });
+
+        if (pyRes.ok) {
+          const pyData = await pyRes.json();
+          if (pyData.success) {
+            newFaceEmbedding = pyData.embedding || [];
+            newFaceCropUrl = pyData.face_crop || newPhotoUrl;
+          }
+        }
+      } catch (pyErr) {
+        console.warn('Python face embedding call warning:', pyErr.message);
+      }
+
+      // Cleanup old uploaded photo if it was a local file in /uploads/
+      if (existing.photoUrl && existing.photoUrl !== newPhotoUrl) {
+        deleteUploadedPhoto(existing.photoUrl);
+      }
+
+      updateFields.photoUrl = newPhotoUrl;
+      updateFields.faceCropUrl = newFaceCropUrl;
+      if (newFaceEmbedding.length) {
+        updateFields.faceEmbedding = newFaceEmbedding;
+      }
+    }
+
+    let updatedPerson = null;
+    const localUpdated = store.updateMissingPerson(id, updateFields);
+
+    if (isDbConnected()) {
+      if (id.startsWith('mp-') || id.startsWith('CASE-')) {
+        updatedPerson = await MissingPerson.findOneAndUpdate(
+          { $or: [{ id }, { caseId: id }] },
+          { ...updateFields, updatedAt: new Date() },
+          { new: true }
+        );
+      } else {
+        updatedPerson = await MissingPerson.findOneAndUpdate(
+          { $or: [{ _id: id }, { caseId: id }] },
+          { ...updateFields, updatedAt: new Date() },
+          { new: true }
+        ).catch(() => null);
+      }
+    }
+
+    res.json({
+      success: true,
+      message: 'Missing person record updated successfully.',
+      data: updatedPerson || localUpdated,
+    });
+  } catch (err) {
+    console.error('Error in PUT /api/missing-persons/:id:', err);
+    res.status(500).json({ success: false, error: err.message || 'Failed to update missing person' });
+  }
+});
+
+app.delete('/api/missing-persons/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    let existing = null;
+    if (isDbConnected()) {
+      if (id.startsWith('mp-') || id.startsWith('CASE-')) {
+        existing = await MissingPerson.findOne({ $or: [{ id }, { caseId: id }] });
+      } else {
+        existing = await MissingPerson.findOne({ $or: [{ _id: id }, { caseId: id }] }).catch(() => null);
+      }
+    }
+    if (!existing) {
+      existing = store.missingPersons.find((p) => p.id === id || p.caseId === id || String(p._id) === id);
+    }
+
+    if (!existing) {
+      return res.status(404).json({ success: false, error: 'Missing person record not found.' });
+    }
+
+    // Delete uploaded photo file from disk if it was stored locally
+    if (existing.photoUrl) {
+      deleteUploadedPhoto(existing.photoUrl);
+    }
+
+    let deleted = false;
+    const localDeleted = store.deleteMissingPerson(id);
+
+    if (isDbConnected()) {
+      if (id.startsWith('mp-') || id.startsWith('CASE-')) {
+        const resMongo = await MissingPerson.deleteOne({ $or: [{ id }, { caseId: id }] });
+        deleted = resMongo.deletedCount > 0;
+      } else {
+        const resMongo = await MissingPerson.findOneAndDelete({ $or: [{ _id: id }, { caseId: id }] }).catch(() => null);
+        deleted = !!resMongo;
+      }
+    }
+
+    if (!deleted && !localDeleted) {
+      return res.status(404).json({ success: false, error: 'Failed to delete record.' });
+    }
+
+    res.json({
+      success: true,
+      message: `Missing person case ${existing.caseId || id} deleted successfully.`,
+    });
+  } catch (err) {
+    console.error('Error in DELETE /api/missing-persons/:id:', err);
+    res.status(500).json({ success: false, error: err.message || 'Failed to delete missing person' });
   }
 });
 
