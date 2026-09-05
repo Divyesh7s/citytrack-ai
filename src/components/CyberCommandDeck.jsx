@@ -46,13 +46,13 @@ export default function CyberCommandDeck({ activeView, setActiveView, onLogout, 
     { id: 'dashboard', code: '01', label: 'OVERVIEW', icon: LayoutDashboard },
     { id: 'ambulance', code: '02', label: 'AMBULANCE ROUTE', icon: Navigation, badge: 'EMERG' },
     { id: 'vip', code: '03', label: 'VIP CONVOYS', icon: ShieldAlert, badge: 'ESCORT' },
-    { id: 'cameras', code: '04', label: 'OPTICAL CAMS', icon: Video },
-    { id: 'tracking', code: '05', label: 'TARGET TRACK', icon: Car },
-    { id: 'analytics', code: '06', label: 'TELEMETRY', icon: BarChart3 },
-    { id: 'alerts', code: '07', label: 'BREACH ALERTS', icon: Bell, badge: '4' },
-    { id: 'network', code: '08', label: 'GRID NODES', icon: Network },
-    { id: 'reports', code: '09', label: 'INTEL LOGS', icon: FileText },
-    { id: 'missing', code: '10', label: 'MISSING PERSONS', icon: Users, badge: '2' },
+    { id: 'missing', code: '04', label: 'MISSING PERSONS', icon: Users, badge: 'FACIAL-AI' },
+    { id: 'cameras', code: '05', label: 'OPTICAL CAMS', icon: Video },
+    { id: 'tracking', code: '06', label: 'TARGET TRACK', icon: Car },
+    { id: 'analytics', code: '07', label: 'TELEMETRY', icon: BarChart3 },
+    { id: 'alerts', code: '08', label: 'BREACH ALERTS', icon: Bell, badge: '4' },
+    { id: 'network', code: '09', label: 'GRID NODES', icon: Network },
+    { id: 'reports', code: '10', label: 'INTEL LOGS', icon: FileText },
     { id: 'settings', code: '11', label: 'SYS CONFIG', icon: Settings },
   ];
 
@@ -71,7 +71,7 @@ export default function CyberCommandDeck({ activeView, setActiveView, onLogout, 
       {/* Top Telemetry & Status HUD Bar */}
       <div className="cyber-hud-top">
         <div className="cyber-hud-left">
-          <div className="cyber-brand">
+          <div className="cyber-brand" onClick={() => handleNavClick('dashboard')} style={{ cursor: 'pointer' }}>
             <div className="cyber-brand-logo">
               <Terminal size={18} className="cyber-pulse-cyan" />
             </div>
@@ -87,6 +87,16 @@ export default function CyberCommandDeck({ activeView, setActiveView, onLogout, 
             <span className="cyber-blink-dot green"></span>
             <span className="cyber-mono">THREAT CON: NORMAL</span>
           </div>
+
+          <button 
+            className="cyber-telemetry-badge hide-mobile"
+            onClick={() => handleNavClick('missing')}
+            style={{ cursor: 'pointer', background: 'rgba(236, 72, 153, 0.12)', borderColor: 'rgba(236, 72, 153, 0.4)' }}
+            title="Open Facial Recognition & Missing Persons Tracking"
+          >
+            <Users size={12} style={{ color: '#ec4899' }} />
+            <span className="cyber-mono" style={{ color: '#f472b6' }}>MISSING: 2 SEARCHING</span>
+          </button>
 
           <div className="cyber-telemetry-badge hide-mobile">
             <Radio size={12} className="cyber-accent-green" />

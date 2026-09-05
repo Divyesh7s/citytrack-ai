@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Video, Car, Gauge, Activity, Navigation, ShieldAlert, ChevronRight } from 'lucide-react';
+import { Video, Car, Gauge, Activity, Navigation, ShieldAlert, ChevronRight, Users } from 'lucide-react';
 import KpiCard from '../components/KpiCard';
 import MapView from '../components/MapView';
 import SparklineChart from '../components/SparklineChart';
@@ -41,11 +41,11 @@ export default function DashboardView({ onNavigate }) {
         </div>
       </div>
 
-      {/* Admin VIP & Emergency Ambulance Quick Banner */}
+      {/* Admin VIP, Emergency Ambulance & Missing Persons Quick Banner */}
       <div 
         className="card"
         style={{
-          background: 'linear-gradient(90deg, rgba(225, 29, 72, 0.12) 0%, rgba(13, 148, 136, 0.12) 100%)',
+          background: 'linear-gradient(90deg, rgba(225, 29, 72, 0.12) 0%, rgba(13, 148, 136, 0.12) 50%, rgba(236, 72, 153, 0.12) 100%)',
           border: '1px solid rgba(225, 29, 72, 0.3)',
           padding: '12px 18px',
           marginBottom: 16,
@@ -53,6 +53,8 @@ export default function DashboardView({ onNavigate }) {
           justifyContent: 'space-between',
           alignItems: 'center',
           borderRadius: 8,
+          flexWrap: 'wrap',
+          gap: 12,
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
@@ -61,15 +63,23 @@ export default function DashboardView({ onNavigate }) {
           </div>
           <div>
             <div style={{ fontWeight: 600, fontSize: 13, color: '#F1F5F9' }}>
-              VIP Movement & Ambulance Emergency Routing Active
+              Tactical Operations // VIP Escort, Emergency Ambulance & Facial Sighting Hub
             </div>
             <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-              {vipStats?.activeCount ?? activeVips.length} Active VIP Corridor(s) | {vipStats?.affectedRoadsCount ?? 4} Affected Roadways | Automatic Ambulance Bypass Enabled
+              {vipStats?.activeCount ?? activeVips.length} Active VIP Corridor(s) | Ambulance Green Bypass | 2 Missing Persons Under Active Scan
             </div>
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: 10 }}>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <button 
+            className="btn-secondary" 
+            onClick={() => onNavigate && onNavigate('missing')}
+            style={{ fontSize: 12, padding: '6px 12px', borderColor: 'rgba(236, 72, 153, 0.4)', color: '#f472b6' }}
+          >
+            <Users size={14} color="#ec4899" />
+            <span>Missing Persons HUD</span>
+          </button>
           <button 
             className="btn-secondary" 
             onClick={() => onNavigate && onNavigate('vip')}
