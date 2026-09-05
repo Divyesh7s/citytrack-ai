@@ -143,8 +143,202 @@ class CityTrackStore {
         percentages: [62, 25, 8, 5],
       },
     };
+
+    // Initial VIP Movements
+    const now = new Date();
+    const plusTwoHours = new Date(now.getTime() + 2 * 60 * 60 * 1000);
+    const plusFourHours = new Date(now.getTime() + 4 * 60 * 60 * 1000);
+    const plusSixHours = new Date(now.getTime() + 6 * 60 * 60 * 1000);
+    const minusTwoHours = new Date(now.getTime() - 2 * 60 * 60 * 1000);
+    const minusOneHour = new Date(now.getTime() - 1 * 60 * 60 * 1000);
+
+    this.vipMovements = [
+      {
+        id: 'vip-1',
+        name: 'State Dignitary Convoy — Airport to Raj Bhavan',
+        vipName: 'Prime Minister Escort & Delegation',
+        startLocation: 'Ahmedabad International Airport',
+        startCoords: [23.0734, 72.6266],
+        destination: 'Raj Bhavan / Gandhinagar',
+        destCoords: [23.2156, 72.6369],
+        affectedRoads: ['Airport Road', 'Indira Bridge', 'Koba Circle', 'Gandhinagar Highway'],
+        routeCoords: [
+          [23.0734, 72.6266],
+          [23.0800, 72.6250],
+          [23.0950, 72.6200],
+          [23.1200, 72.6220],
+          [23.1600, 72.6300],
+          [23.2156, 72.6369],
+        ],
+        corridorRadiusMeters: 350,
+        startDateTime: now.toISOString(),
+        endDateTime: plusTwoHours.toISOString(),
+        status: 'Active',
+        priority: 'Critical',
+        emergencyCorridorAllowed: false,
+        notes: 'Strict security perimeter. All civilian and non-corridor transit rerouted via SP Ring Road.',
+        createdBy: 'Chief Administrator',
+        createdAt: now.toISOString(),
+        updatedAt: now.toISOString(),
+      },
+      {
+        id: 'vip-2',
+        name: 'International Trade Summit Delegation',
+        vipName: 'Diplomatic Convoy',
+        startLocation: 'Hotel Courtyard by Marriott (SG Highway)',
+        startCoords: [23.0280, 72.5050],
+        destination: 'Mahatma Mandir Convention Centre',
+        destCoords: [23.2150, 72.6500],
+        affectedRoads: ['SG Highway', 'Iscon Cross Road', 'Pakwan Junction', 'Thaltej Cross Road'],
+        routeCoords: [
+          [23.0280, 72.5050],
+          [23.0350, 72.5100],
+          [23.0500, 72.5200],
+          [23.0800, 72.5350],
+          [23.1400, 72.5800],
+          [23.2150, 72.6500],
+        ],
+        corridorRadiusMeters: 300,
+        startDateTime: plusTwoHours.toISOString(),
+        endDateTime: plusFourHours.toISOString(),
+        status: 'Scheduled',
+        priority: 'High',
+        emergencyCorridorAllowed: true,
+        notes: 'Emergency vehicles permitted with prior green corridor clearance.',
+        createdBy: 'Traffic Controller',
+        createdAt: now.toISOString(),
+        updatedAt: now.toISOString(),
+      },
+      {
+        id: 'vip-3',
+        name: 'Ministerial Cultural Event Visit',
+        vipName: 'Cabinet Minister',
+        startLocation: 'Sabarmati Riverfront',
+        startCoords: [23.0380, 72.5780],
+        destination: 'Science City Road',
+        destCoords: [23.0780, 72.4950],
+        affectedRoads: ['Ashram Road', 'Drive-In Road', 'Science City Road'],
+        routeCoords: [
+          [23.0380, 72.5780],
+          [23.0450, 72.5500],
+          [23.0600, 72.5200],
+          [23.0780, 72.4950],
+        ],
+        corridorRadiusMeters: 250,
+        startDateTime: minusTwoHours.toISOString(),
+        endDateTime: minusOneHour.toISOString(),
+        status: 'Completed',
+        priority: 'Medium',
+        emergencyCorridorAllowed: true,
+        notes: 'Movement completed. Corridors reopened for normal traffic.',
+        createdBy: 'Chief Administrator',
+        createdAt: minusTwoHours.toISOString(),
+        updatedAt: minusOneHour.toISOString(),
+      },
+    ];
   }
 
+  // --- VIP Movement Methods ---
+  getVipMovements(statusFilter = 'ALL') {
+    // Auto-calculate dynamic status based on time if currently Scheduled and time has arrived
+    const now = new Date();
+    this.vipMovements.forEach((vip) => {
+      const start = new Date(vip.startDateTime);
+      const end = new Date(vip.endDateTime);
+      if (vip.status === 'Scheduled' && now >= start && now <= end) {
+        vip.status = 'Active';
+      } else if (vip.status === 'Active' && now > end) {
+        vip.status = 'Completed';
+      }
+    });
+
+    if (!statusFilter || statusFilter === 'ALL') {
+      return this.vipMovements;
+    }
+    return this.vipMovements.filter(
+      (m) => m.status.toLowerCase() === statusFilter.toLowerCase()
+    );
+  }
+
+  getActiveVipMovements() {
+    return this.getVipMovements('Active');
+  }
+
+  getVipMovementStats() {
+    const movements = this.getVipMovements('ALL');
+    const active = movements.filter((m) => m.status === 'Active');
+    const scheduled = movements.filter((m) => m.status === 'Scheduled');
+    const completed = movements.filter((m) => m.status === 'Completed');
+    
+    // Unique affected roads
+    const roadSet = new Set();
+    active.forEach((m) => (m.affectedRoads || []).forEach((r) => roadSet.add(r)));
+
+    return {
+      total: movements.length,
+      activeCount: active.length,
+      scheduledCount: scheduled.length,
+      completedCount: completed.length,
+      affectedRoadsCount: roadSet.size,
+      affectedRoadsList: Array.from(roadSet),
+      ambulanceWarningsCount: active.length > 0 ? 3 : 0,
+    };
+  }
+
+  getVipMovementById(id) {
+    return this.vipMovements.find((m) => m.id === id || String(m._id) === String(id));
+  }
+
+  createVipMovement(data) {
+    const newMovement = {
+      id: `vip-${Date.now()}`,
+      name: data.name || 'VIP Security Movement',
+      vipName: data.vipName || 'Dignitary Convoy',
+      startLocation: data.startLocation || 'City Center',
+      startCoords: data.startCoords || [23.0338, 72.5850],
+      destination: data.destination || 'Government Complex',
+      destCoords: data.destCoords || [23.0600, 72.5900],
+      affectedRoads: Array.isArray(data.affectedRoads) ? data.affectedRoads : (data.affectedRoads ? data.affectedRoads.split(',').map((s) => s.trim()) : []),
+      routeCoords: data.routeCoords && data.routeCoords.length ? data.routeCoords : [data.startCoords || [23.0338, 72.5850], data.destCoords || [23.0600, 72.5900]],
+      corridorRadiusMeters: data.corridorRadiusMeters || 300,
+      startDateTime: data.startDateTime || new Date().toISOString(),
+      endDateTime: data.endDateTime || new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(),
+      status: data.status || 'Scheduled',
+      priority: data.priority || 'High',
+      emergencyCorridorAllowed: !!data.emergencyCorridorAllowed,
+      notes: data.notes || '',
+      createdBy: data.createdBy || 'Administrator',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    this.vipMovements.unshift(newMovement);
+    return newMovement;
+  }
+
+  updateVipMovement(id, data) {
+    const index = this.vipMovements.findIndex((m) => m.id === id || String(m._id) === String(id));
+    if (index === -1) return null;
+
+    const existing = this.vipMovements[index];
+    const updated = {
+      ...existing,
+      ...data,
+      affectedRoads: Array.isArray(data.affectedRoads)
+        ? data.affectedRoads
+        : (typeof data.affectedRoads === 'string' ? data.affectedRoads.split(',').map((s) => s.trim()) : existing.affectedRoads),
+      updatedAt: new Date().toISOString(),
+    };
+    this.vipMovements[index] = updated;
+    return updated;
+  }
+
+  deleteVipMovement(id) {
+    const initialLen = this.vipMovements.length;
+    this.vipMovements = this.vipMovements.filter((m) => m.id !== id && String(m._id) !== String(id));
+    return this.vipMovements.length < initialLen;
+  }
+
+  // --- Auth Methods ---
   findUserByEmail(email) {
     if (!email) return null;
     return this.users.find((u) => u.email.toLowerCase() === email.toLowerCase().trim());
@@ -166,6 +360,7 @@ class CityTrackStore {
     return newUser;
   }
 
+  // --- Standard Data Methods ---
   getKPIs() {
     return this.kpis;
   }

@@ -14,7 +14,9 @@ import { VehicleProfile } from './models/VehicleProfile.js';
 import { VehicleTracking } from './models/VehicleTracking.js';
 import { Analytics } from './models/Analytics.js';
 import { User } from './models/User.js';
+import { VIPMovement } from './models/VIPMovement.js';
 import { hashPassword, verifyPassword, generateToken, verifyToken } from './auth.js';
+import { calculateAmbulanceRouting } from './routing.js';
 import { store } from './store.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -70,7 +72,6 @@ app.post('/api/auth/signup', async (req, res) => {
 
     const cleanEmail = email.toLowerCase().trim();
 
-    // Check if user already exists
     if (isDbConnected()) {
       const existing = await User.findOne({ email: cleanEmail });
       if (existing) {
@@ -237,6 +238,305 @@ app.get('/api/auth/me', async (req, res) => {
       role: payload.role,
     },
   });
+});
+
+// ----------------------------------------------------
+// VIP Movement Endpoints (Admin Portal)
+// ----------------------------------------------------
+app.get('/api/vip-movements/stats', async (req, res) => {
+  try {
+    if (isDbConnected()) {
+      const now = new Date();
+      const all = await VIPMovement.find();
+
+      // Check auto-active transitions
+      for (const vip of all) {
+        if (vip.status === 'Scheduled' && now >= vip.startDateTime && now <= vip.endDateTime) {
+          vip.status = 'Active';
+          await vip.save();
+        } else if (vip.status === 'Active' && now > vip.endDateTime) {
+          vip.status = 'Completed';
+          await vip.save();
+        }
+      }
+
+      const active = all.filter((m) => m.status === 'Active');
+      const scheduled = all.filter((m) => m.status === 'Scheduled');
+      const completed = all.filter((m) => m.status === 'Completed');
+
+      const roadSet = new Set();
+      active.forEach((m) => (m.affectedRoads || []).forEach((r) => roadSet.add(r)));
+
+      return res.json({
+        success: true,
+        source: 'mongodb-atlas',
+        data: {
+          total: all.length,
+          activeCount: active.length,
+          scheduledCount: scheduled.length,
+          completedCount: completed.length,
+          affectedRoadsCount: roadSet.size,
+          affectedRoadsList: Array.from(roadSet),
+          ambulanceWarningsCount: active.length > 0 ? 3 : 0,
+        },
+      });
+    }
+  } catch (err) {
+    console.warn('MongoDB VIP stats error, fallback to local store:', err.message);
+  }
+
+  res.json({
+    success: true,
+    source: 'in-memory',
+    data: store.getVipMovementStats(),
+  });
+});
+
+app.get('/api/vip-movements/active', async (req, res) => {
+  try {
+    if (isDbConnected()) {
+      const now = new Date();
+      // Auto update status if dates match
+      await VIPMovement.updateMany(
+        { status: 'Scheduled', startDateTime: { $lte: now }, endDateTime: { $gte: now } },
+        { status: 'Active' }
+      );
+      await VIPMovement.updateMany(
+        { status: 'Active', endDateTime: { $lt: now } },
+        { status: 'Completed' }
+      );
+
+      const activeMovements = await VIPMovement.find({ status: 'Active' }).sort({ priority: 1, startDateTime: 1 });
+      return res.json({
+        success: true,
+        source: 'mongodb-atlas',
+        data: activeMovements,
+      });
+    }
+  } catch (err) {
+    console.warn('MongoDB active VIP fetch error, fallback to local store:', err.message);
+  }
+
+  res.json({
+    success: true,
+    source: 'in-memory',
+    data: store.getActiveVipMovements(),
+  });
+});
+
+app.get('/api/vip-movements', async (req, res) => {
+  const { status } = req.query;
+  try {
+    if (isDbConnected()) {
+      const query = {};
+      if (status && status !== 'ALL') {
+        query.status = new RegExp(`^${status}$`, 'i');
+      }
+      const movements = await VIPMovement.find(query).sort({ createdAt: -1 });
+      return res.json({
+        success: true,
+        source: 'mongodb-atlas',
+        data: movements,
+      });
+    }
+  } catch (err) {
+    console.warn('MongoDB VIP fetch error, fallback to local store:', err.message);
+  }
+
+  res.json({
+    success: true,
+    source: 'in-memory',
+    data: store.getVipMovements(status),
+  });
+});
+
+app.get('/api/vip-movements/:id', async (req, res) => {
+  const { id } = req.params;
+  try {
+    if (isDbConnected()) {
+      let movement = null;
+      if (id.startsWith('vip-')) {
+        movement = await VIPMovement.findOne({ id });
+      } else {
+        movement = await VIPMovement.findById(id).catch(() => null);
+      }
+
+      if (movement) {
+        return res.json({ success: true, source: 'mongodb-atlas', data: movement });
+      }
+    }
+  } catch (err) {
+    console.warn('MongoDB VIP by ID error, fallback to local store:', err.message);
+  }
+
+  const item = store.getVipMovementById(id);
+  if (!item) {
+    return res.status(404).json({ success: false, error: 'VIP Movement not found' });
+  }
+  res.json({ success: true, source: 'in-memory', data: item });
+});
+
+app.post('/api/vip-movements', async (req, res) => {
+  try {
+    const data = req.body;
+    if (!data.name || !data.vipName || !data.startLocation || !data.destination) {
+      return res.status(400).json({
+        success: false,
+        error: 'Please provide VIP Movement Name, VIP/Event Name, Start Location, and Destination.',
+      });
+    }
+
+    let saved = null;
+    const localMovement = store.createVipMovement(data);
+
+    if (isDbConnected()) {
+      saved = await VIPMovement.create({
+        id: localMovement.id,
+        name: data.name.trim(),
+        vipName: data.vipName.trim(),
+        startLocation: data.startLocation.trim(),
+        startCoords: data.startCoords || [23.0734, 72.6266],
+        destination: data.destination.trim(),
+        destCoords: data.destCoords || [23.0600, 72.5900],
+        affectedRoads: Array.isArray(data.affectedRoads)
+          ? data.affectedRoads
+          : (data.affectedRoads ? data.affectedRoads.split(',').map((s) => s.trim()) : []),
+        routeCoords: data.routeCoords && data.routeCoords.length ? data.routeCoords : localMovement.routeCoords,
+        corridorRadiusMeters: Number(data.corridorRadiusMeters) || 300,
+        startDateTime: data.startDateTime ? new Date(data.startDateTime) : new Date(),
+        endDateTime: data.endDateTime ? new Date(data.endDateTime) : new Date(Date.now() + 2 * 60 * 60 * 1000),
+        status: data.status || 'Scheduled',
+        priority: data.priority || 'High',
+        emergencyCorridorAllowed: !!data.emergencyCorridorAllowed,
+        notes: data.notes || '',
+        createdBy: data.createdBy || 'Chief Administrator',
+      });
+    }
+
+    res.status(201).json({
+      success: true,
+      message: 'VIP Movement created successfully.',
+      data: saved || localMovement,
+    });
+  } catch (err) {
+    console.error('Error in POST /api/vip-movements:', err);
+    res.status(500).json({ success: false, error: err.message || 'Failed to create VIP Movement' });
+  }
+});
+
+app.put('/api/vip-movements/:id', async (req, res) => {
+  const { id } = req.params;
+  const updateData = req.body;
+
+  try {
+    let updated = null;
+    const localUpdated = store.updateVipMovement(id, updateData);
+
+    if (isDbConnected()) {
+      if (id.startsWith('vip-')) {
+        updated = await VIPMovement.findOneAndUpdate({ id }, { ...updateData, updatedAt: new Date() }, { new: true });
+      } else {
+        updated = await VIPMovement.findByIdAndUpdate(id, { ...updateData, updatedAt: new Date() }, { new: true }).catch(() => null);
+      }
+    }
+
+    if (!updated && !localUpdated) {
+      return res.status(404).json({ success: false, error: 'VIP Movement not found' });
+    }
+
+    res.json({
+      success: true,
+      message: 'VIP Movement updated successfully.',
+      data: updated || localUpdated,
+    });
+  } catch (err) {
+    console.error('Error in PUT /api/vip-movements/:id:', err);
+    res.status(500).json({ success: false, error: err.message || 'Failed to update VIP Movement' });
+  }
+});
+
+app.delete('/api/vip-movements/:id', async (req, res) => {
+  const { id } = req.params;
+  try {
+    let deleted = false;
+    const localDeleted = store.deleteVipMovement(id);
+
+    if (isDbConnected()) {
+      if (id.startsWith('vip-')) {
+        const resMongo = await VIPMovement.deleteOne({ id });
+        deleted = resMongo.deletedCount > 0;
+      } else {
+        const resMongo = await VIPMovement.findByIdAndDelete(id).catch(() => null);
+        deleted = !!resMongo;
+      }
+    }
+
+    if (!deleted && !localDeleted) {
+      return res.status(404).json({ success: false, error: 'VIP Movement not found' });
+    }
+
+    res.json({
+      success: true,
+      message: 'VIP Movement deleted successfully.',
+    });
+  } catch (err) {
+    console.error('Error in DELETE /api/vip-movements/:id:', err);
+    res.status(500).json({ success: false, error: err.message || 'Failed to delete VIP Movement' });
+  }
+});
+
+// ----------------------------------------------------
+// Ambulance Smart Route Planning Endpoint
+// ----------------------------------------------------
+app.post('/api/ambulance/route', async (req, res) => {
+  try {
+    const { start, destination } = req.body;
+
+    if (!start || !destination) {
+      return res.status(400).json({
+        success: false,
+        error: 'Starting location and destination are both required.',
+      });
+    }
+
+    if (
+      Number(start.lat) === Number(destination.lat) &&
+      Number(start.lng) === Number(destination.lng)
+    ) {
+      return res.status(400).json({
+        success: false,
+        error: 'Start and destination locations cannot be identical. Please select different points.',
+      });
+    }
+
+    // 1. Fetch currently ACTIVE VIP movements
+    let activeVipMovements = [];
+    if (isDbConnected()) {
+      try {
+        const now = new Date();
+        activeVipMovements = await VIPMovement.find({
+          status: 'Active',
+        });
+      } catch (err) {
+        console.warn('Falling back to store for active VIP movements:', err.message);
+        activeVipMovements = store.getActiveVipMovements();
+      }
+    } else {
+      activeVipMovements = store.getActiveVipMovements();
+    }
+
+    // 2. Compute intelligent ambulance routes with VIP intersection checks
+    const routingResult = await calculateAmbulanceRouting(start, destination, activeVipMovements);
+
+    res.json(routingResult);
+  } catch (err) {
+    console.error('Error in /api/ambulance/route:', err);
+    res.status(500).json({
+      success: false,
+      error: 'Unable to calculate ambulance route. Please try again.',
+      details: err.message,
+    });
+  }
 });
 
 // ----------------------------------------------------

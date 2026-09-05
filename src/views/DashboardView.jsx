@@ -1,21 +1,25 @@
 import React, { useState, useEffect } from 'react';
-import { Video, Car, Gauge, Activity } from 'lucide-react';
+import { Video, Car, Gauge, Activity, Navigation, ShieldAlert, ChevronRight } from 'lucide-react';
 import KpiCard from '../components/KpiCard';
 import MapView from '../components/MapView';
 import SparklineChart from '../components/SparklineChart';
 import DonutChart from '../components/DonutChart';
 import { mockData } from '../data/mockData';
-import { fetchKPIs, fetchAlerts, fetchAnalytics } from '../services/api';
+import { fetchKPIs, fetchAlerts, fetchAnalytics, fetchVIPStats, fetchActiveVIPMovements } from '../services/api';
 
-export default function DashboardView() {
+export default function DashboardView({ onNavigate }) {
   const [kpis, setKpis] = useState(mockData.kpis);
   const [alerts, setAlerts] = useState(mockData.alerts);
   const [analytics, setAnalytics] = useState(null);
+  const [vipStats, setVipStats] = useState(null);
+  const [activeVips, setActiveVips] = useState([]);
 
   useEffect(() => {
     fetchKPIs().then(data => data && setKpis(data));
     fetchAlerts().then(data => data && setAlerts(data));
     fetchAnalytics().then(data => data && setAnalytics(data));
+    fetchVIPStats().then(data => data && setVipStats(data));
+    fetchActiveVIPMovements().then(data => data && setActiveVips(data));
   }, []);
 
   return (
@@ -33,21 +37,74 @@ export default function DashboardView() {
         </div>
       </div>
 
+      {/* Admin VIP & Emergency Ambulance Quick Banner */}
+      <div 
+        className="card"
+        style={{
+          background: 'linear-gradient(90deg, rgba(225, 29, 72, 0.12) 0%, rgba(13, 148, 136, 0.12) 100%)',
+          border: '1px solid rgba(225, 29, 72, 0.3)',
+          padding: '12px 18px',
+          marginBottom: 16,
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          borderRadius: 8,
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          <div style={{ background: '#E11D48', padding: 7, borderRadius: '50%', color: '#FFF' }}>
+            <ShieldAlert size={18} />
+          </div>
+          <div>
+            <div style={{ fontWeight: 600, fontSize: 13, color: '#F1F5F9' }}>
+              VIP Movement & Ambulance Emergency Routing Active
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+              {vipStats?.activeCount ?? activeVips.length} Active VIP Corridor(s) | {vipStats?.affectedRoadsCount ?? 4} Affected Roadways | Automatic Ambulance Bypass Enabled
+            </div>
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', gap: 10 }}>
+          <button 
+            className="btn-secondary" 
+            onClick={() => onNavigate && onNavigate('vip')}
+            style={{ fontSize: 12, padding: '6px 12px' }}
+          >
+            <ShieldAlert size={14} color="#E11D48" />
+            <span>Manage VIP</span>
+          </button>
+          <button 
+            className="btn-primary" 
+            onClick={() => onNavigate && onNavigate('ambulance')}
+            style={{ fontSize: 12, padding: '6px 12px', background: 'var(--brand-teal)' }}
+          >
+            <Navigation size={14} />
+            <span>Ambulance Dispatch</span>
+          </button>
+        </div>
+      </div>
+
       <div className="middle-grid">
         <div className="card map-container">
-          <MapView />
+          <MapView vipRoutes={activeVips} />
           <div className="map-legend">
-            <b>Traffic Density</b>
-            <div><span className="dot green"></span> Low</div>
-            <div><span className="dot orange"></span> Medium</div>
-            <div><span className="dot red"></span> High</div>
+            <b>Map Corridors</b>
+            <div><span className="dot green"></span> Fluid Traffic</div>
+            <div><span className="dot orange"></span> Moderate</div>
+            <div><span className="dot red"></span> Congested / VIP Corridor</div>
           </div>
         </div>
 
         <div className="card alerts-panel">
           <div className="card-header">
             <h3>Recent Alerts</h3>
-            <span style={{ fontSize: 11, color: 'var(--accent-purple)', cursor: 'pointer' }}>View All</span>
+            <span 
+              style={{ fontSize: 11, color: 'var(--accent-purple)', cursor: 'pointer' }}
+              onClick={() => onNavigate && onNavigate('alerts')}
+            >
+              View All
+            </span>
           </div>
           <div className="alerts-list">
             {alerts.map((a) => (

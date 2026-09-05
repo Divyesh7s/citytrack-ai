@@ -7,6 +7,8 @@ import VehicleTrackingView from './views/VehicleTrackingView';
 import TrafficAnalyticsView from './views/TrafficAnalyticsView';
 import AlertsView from './views/AlertsView';
 import CameraNetworkView from './views/CameraNetworkView';
+import VIPMovementManagementView from './views/VIPMovementManagementView';
+import AmbulanceRoutePlannerView from './views/AmbulanceRoutePlannerView';
 import AuthView from './views/AuthView';
 import { getStoredUser, fetchCurrentUser, logoutUser } from './services/api';
 
@@ -32,13 +34,15 @@ export default function App() {
 
   const renderView = () => {
     switch (activeView) {
-      case 'dashboard': return <DashboardView />;
+      case 'dashboard': return <DashboardView onNavigate={(view) => setActiveView(view)} />;
+      case 'ambulance': return <AmbulanceRoutePlannerView />;
+      case 'vip': return <VIPMovementManagementView />;
       case 'cameras': return <LiveCamerasView />;
       case 'tracking': return <VehicleTrackingView />;
       case 'analytics': return <TrafficAnalyticsView />;
       case 'alerts': return <AlertsView />;
       case 'network': return <CameraNetworkView />;
-      default: return <DashboardView />;
+      default: return <DashboardView onNavigate={(view) => setActiveView(view)} />;
     }
   };
 

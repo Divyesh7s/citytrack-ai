@@ -10,6 +10,7 @@ import { VehicleProfile } from './models/VehicleProfile.js';
 import { VehicleTracking } from './models/VehicleTracking.js';
 import { Analytics } from './models/Analytics.js';
 import { User } from './models/User.js';
+import { VIPMovement } from './models/VIPMovement.js';
 import { hashPassword } from './auth.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -160,6 +161,96 @@ export async function seedDatabaseIfEmpty() {
         },
       });
       console.log('🌱 Seeded initial Analytics to MongoDB Atlas');
+    }
+
+    // 8. Seed VIP Movements
+    const vipCount = await VIPMovement.countDocuments();
+    if (vipCount === 0) {
+      const now = new Date();
+      const plusTwoHours = new Date(now.getTime() + 2 * 60 * 60 * 1000);
+      const plusFourHours = new Date(now.getTime() + 4 * 60 * 60 * 1000);
+      const minusTwoHours = new Date(now.getTime() - 2 * 60 * 60 * 1000);
+      const minusOneHour = new Date(now.getTime() - 1 * 60 * 60 * 1000);
+
+      await VIPMovement.insertMany([
+        {
+          id: 'vip-1',
+          name: 'State Dignitary Convoy — Airport to Raj Bhavan',
+          vipName: 'Prime Minister Escort & Delegation',
+          startLocation: 'Ahmedabad International Airport',
+          startCoords: [23.0734, 72.6266],
+          destination: 'Raj Bhavan / Gandhinagar',
+          destCoords: [23.2156, 72.6369],
+          affectedRoads: ['Airport Road', 'Indira Bridge', 'Koba Circle', 'Gandhinagar Highway'],
+          routeCoords: [
+            [23.0734, 72.6266],
+            [23.0800, 72.6250],
+            [23.0950, 72.6200],
+            [23.1200, 72.6220],
+            [23.1600, 72.6300],
+            [23.2156, 72.6369],
+          ],
+          corridorRadiusMeters: 350,
+          startDateTime: now,
+          endDateTime: plusTwoHours,
+          status: 'Active',
+          priority: 'Critical',
+          emergencyCorridorAllowed: false,
+          notes: 'Strict security perimeter. All civilian and non-corridor transit rerouted via SP Ring Road.',
+          createdBy: 'Chief Administrator',
+        },
+        {
+          id: 'vip-2',
+          name: 'International Trade Summit Delegation',
+          vipName: 'Diplomatic Convoy',
+          startLocation: 'Hotel Courtyard by Marriott (SG Highway)',
+          startCoords: [23.0280, 72.5050],
+          destination: 'Mahatma Mandir Convention Centre',
+          destCoords: [23.2150, 72.6500],
+          affectedRoads: ['SG Highway', 'Iscon Cross Road', 'Pakwan Junction', 'Thaltej Cross Road'],
+          routeCoords: [
+            [23.0280, 72.5050],
+            [23.0350, 72.5100],
+            [23.0500, 72.5200],
+            [23.0800, 72.5350],
+            [23.1400, 72.5800],
+            [23.2150, 72.6500],
+          ],
+          corridorRadiusMeters: 300,
+          startDateTime: plusTwoHours,
+          endDateTime: plusFourHours,
+          status: 'Scheduled',
+          priority: 'High',
+          emergencyCorridorAllowed: true,
+          notes: 'Emergency vehicles permitted with prior green corridor clearance.',
+          createdBy: 'Traffic Controller',
+        },
+        {
+          id: 'vip-3',
+          name: 'Ministerial Cultural Event Visit',
+          vipName: 'Cabinet Minister',
+          startLocation: 'Sabarmati Riverfront',
+          startCoords: [23.0380, 72.5780],
+          destination: 'Science City Road',
+          destCoords: [23.0780, 72.4950],
+          affectedRoads: ['Ashram Road', 'Drive-In Road', 'Science City Road'],
+          routeCoords: [
+            [23.0380, 72.5780],
+            [23.0450, 72.5500],
+            [23.0600, 72.5200],
+            [23.0780, 72.4950],
+          ],
+          corridorRadiusMeters: 250,
+          startDateTime: minusTwoHours,
+          endDateTime: minusOneHour,
+          status: 'Completed',
+          priority: 'Medium',
+          emergencyCorridorAllowed: true,
+          notes: 'Movement completed. Corridors reopened for normal traffic.',
+          createdBy: 'Chief Administrator',
+        },
+      ]);
+      console.log('🌱 Seeded initial VIP Movements to MongoDB Atlas');
     }
   } catch (seedErr) {
     console.error('Error during database seeding:', seedErr.message);
