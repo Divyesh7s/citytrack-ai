@@ -2,7 +2,7 @@
  * CityTrack AI — MongoDB Compass & Atlas Database Seeder
  * 
  * Usage:
- *   node server/seed.js
+ *   npm run seed
  *   node server/seed.js "mongodb://localhost:27017/citytrack"
  *   node server/seed.js "mongodb+srv://<user>:<pass>@cluster0.mongodb.net/citytrack"
  */
@@ -19,6 +19,7 @@ import { Camera } from './models/Camera.js';
 import { VehicleProfile } from './models/VehicleProfile.js';
 import { VehicleTracking } from './models/VehicleTracking.js';
 import { Analytics } from './models/Analytics.js';
+import { VIPMovement } from './models/VIPMovement.js';
 import { hashPassword } from './auth.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -147,6 +148,69 @@ async function runSeed() {
     });
     console.log(`   ✓ Created analytics trends in 'analytics' collection`);
 
+    // 8. VIP Movements
+    console.log('🛡️ Seeding VIP Movements & Security Corridors...');
+    await VIPMovement.deleteMany({});
+    const now = new Date();
+    const plusTwoHours = new Date(now.getTime() + 2 * 60 * 60 * 1000);
+    const plusFourHours = new Date(now.getTime() + 4 * 60 * 60 * 1000);
+
+    const vipMovements = await VIPMovement.insertMany([
+      {
+        id: 'vip-1',
+        name: 'State Dignitary Convoy — Airport to Raj Bhavan',
+        vipName: 'Prime Minister Escort & Delegation',
+        startLocation: 'Ahmedabad International Airport',
+        startCoords: [23.0734, 72.6266],
+        destination: 'Raj Bhavan / Gandhinagar',
+        destCoords: [23.2156, 72.6369],
+        affectedRoads: ['Airport Road', 'Indira Bridge', 'Koba Circle', 'Gandhinagar Highway'],
+        routeCoords: [
+          [23.0734, 72.6266],
+          [23.0800, 72.6250],
+          [23.0950, 72.6200],
+          [23.1200, 72.6220],
+          [23.1600, 72.6300],
+          [23.2156, 72.6369],
+        ],
+        corridorRadiusMeters: 350,
+        startDateTime: now,
+        endDateTime: plusTwoHours,
+        status: 'Active',
+        priority: 'Critical',
+        emergencyCorridorAllowed: false,
+        notes: 'Strict security perimeter. All civilian and non-corridor transit rerouted via SP Ring Road.',
+        createdBy: 'Chief Administrator',
+      },
+      {
+        id: 'vip-2',
+        name: 'International Trade Summit Delegation',
+        vipName: 'Diplomatic Convoy',
+        startLocation: 'Hotel Courtyard by Marriott (SG Highway)',
+        startCoords: [23.0280, 72.5050],
+        destination: 'Mahatma Mandir Convention Centre',
+        destCoords: [23.2150, 72.6500],
+        affectedRoads: ['SG Highway', 'Iscon Cross Road', 'Pakwan Junction', 'Thaltej Cross Road'],
+        routeCoords: [
+          [23.0280, 72.5050],
+          [23.0350, 72.5100],
+          [23.0500, 72.5200],
+          [23.0800, 72.5350],
+          [23.1400, 72.5800],
+          [23.2150, 72.6500],
+        ],
+        corridorRadiusMeters: 300,
+        startDateTime: plusTwoHours,
+        endDateTime: plusFourHours,
+        status: 'Scheduled',
+        priority: 'High',
+        emergencyCorridorAllowed: true,
+        notes: 'Emergency vehicles permitted with prior green corridor clearance.',
+        createdBy: 'Traffic Controller',
+      },
+    ]);
+    console.log(`   ✓ Created ${vipMovements.length} VIP movements in 'vipmovements' collection`);
+
     console.log('\n🎉 DATABASE SEEDING COMPLETED SUCCESSFULLY!');
     console.log('====================================================');
     console.log('Open MongoDB Compass and connect to view the database:');
@@ -159,15 +223,13 @@ async function runSeed() {
     console.log('  - vehicleprofiles');
     console.log('  - vehicletrackings');
     console.log('  - analytics');
+    console.log('  - vipmovements');
     console.log('====================================================\n');
 
     await mongoose.disconnect();
     process.exit(0);
   } catch (err) {
     console.error('\n❌ Database Seeding Failed:', err.message);
-    console.log('\nTip: If you are connecting to local MongoDB Compass, ensure mongod is running.');
-    console.log('If connecting to MongoDB Atlas, pass your URI as an argument:');
-    console.log('  node server/seed.js "mongodb+srv://<user>:<password>@cluster0.mongodb.net/citytrack"');
     process.exit(1);
   }
 }

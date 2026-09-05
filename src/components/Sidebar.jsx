@@ -1,12 +1,16 @@
 import React from 'react';
 import { 
   Shield, LayoutDashboard, Video, Car, 
-  BarChart3, Bell, Network, FileText, Settings, LogOut 
+  BarChart3, Bell, Network, FileText, Settings, LogOut,
+  Navigation, ShieldAlert, Users
 } from 'lucide-react';
 
 export default function Sidebar({ activeView, setActiveView, onLogout }) {
   const menuItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { id: 'ambulance', label: 'Ambulance Routing', icon: Navigation },
+    { id: 'vip', label: 'VIP Movement', icon: ShieldAlert },
+    { id: 'missing', label: 'Missing Persons', icon: Users },
     { id: 'cameras', label: 'Live Cameras', icon: Video },
     { id: 'tracking', label: 'Vehicle Tracking', icon: Car },
     { id: 'analytics', label: 'Traffic Analytics', icon: BarChart3 },

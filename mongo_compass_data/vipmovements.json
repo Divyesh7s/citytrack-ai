@@ -1,0 +1,116 @@
+[
+  {
+    "id": "vip-1",
+    "name": "State Dignitary Convoy — Airport to Raj Bhavan",
+    "vipName": "Prime Minister Escort & Delegation",
+    "startLocation": "Ahmedabad International Airport",
+    "startCoords": [
+      23.0734,
+      72.6266
+    ],
+    "destination": "Raj Bhavan / Gandhinagar",
+    "destCoords": [
+      23.2156,
+      72.6369
+    ],
+    "affectedRoads": [
+      "Airport Road",
+      "Indira Bridge",
+      "Koba Circle",
+      "Gandhinagar Highway"
+    ],
+    "routeCoords": [
+      [
+        23.0734,
+        72.6266
+      ],
+      [
+        23.08,
+        72.625
+      ],
+      [
+        23.095,
+        72.62
+      ],
+      [
+        23.12,
+        72.622
+      ],
+      [
+        23.16,
+        72.63
+      ],
+      [
+        23.2156,
+        72.6369
+      ]
+    ],
+    "corridorRadiusMeters": 350,
+    "startDateTime": "2026-09-05T10:59:59.479Z",
+    "endDateTime": "2026-09-05T12:59:59.479Z",
+    "status": "Active",
+    "priority": "Critical",
+    "emergencyCorridorAllowed": false,
+    "notes": "Strict security perimeter. All civilian and non-corridor transit rerouted via SP Ring Road.",
+    "createdBy": "Chief Administrator",
+    "createdAt": "2026-09-05T10:59:59.479Z",
+    "updatedAt": "2026-09-05T10:59:59.479Z"
+  },
+  {
+    "id": "vip-2",
+    "name": "International Trade Summit Delegation",
+    "vipName": "Diplomatic Convoy",
+    "startLocation": "Hotel Courtyard by Marriott (SG Highway)",
+    "startCoords": [
+      23.028,
+      72.505
+    ],
+    "destination": "Mahatma Mandir Convention Centre",
+    "destCoords": [
+      23.215,
+      72.65
+    ],
+    "affectedRoads": [
+      "SG Highway",
+      "Iscon Cross Road",
+      "Pakwan Junction",
+      "Thaltej Cross Road"
+    ],
+    "routeCoords": [
+      [
+        23.028,
+        72.505
+      ],
+      [
+        23.035,
+        72.51
+      ],
+      [
+        23.05,
+        72.52
+      ],
+      [
+        23.08,
+        72.535
+      ],
+      [
+        23.14,
+        72.58
+      ],
+      [
+        23.215,
+        72.65
+      ]
+    ],
+    "corridorRadiusMeters": 300,
+    "startDateTime": "2026-09-05T12:59:59.479Z",
+    "endDateTime": "2026-09-05T14:59:59.479Z",
+    "status": "Scheduled",
+    "priority": "High",
+    "emergencyCorridorAllowed": true,
+    "notes": "Emergency vehicles permitted with prior green corridor clearance.",
+    "createdBy": "Traffic Controller",
+    "createdAt": "2026-09-05T10:59:59.479Z",
+    "updatedAt": "2026-09-05T10:59:59.479Z"
+  }
+]

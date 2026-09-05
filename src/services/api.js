@@ -106,6 +106,103 @@ export function logoutUser() {
 }
 
 // ----------------------------------------------------
+// VIP Movement Endpoints (Admin Portal)
+// ----------------------------------------------------
+export async function fetchVIPMovements(status = 'ALL') {
+  try {
+    const res = await fetch(`${API_BASE}/vip-movements?status=${status}`, { headers: getAuthHeaders() });
+    if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+    const data = await res.json();
+    return data.data;
+  } catch (err) {
+    console.warn('Error fetching VIP movements:', err);
+    return [];
+  }
+}
+
+export async function fetchActiveVIPMovements() {
+  try {
+    const res = await fetch(`${API_BASE}/vip-movements/active`, { headers: getAuthHeaders() });
+    if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+    const data = await res.json();
+    return data.data;
+  } catch (err) {
+    console.warn('Error fetching active VIP movements:', err);
+    return [];
+  }
+}
+
+export async function fetchVIPStats() {
+  try {
+    const res = await fetch(`${API_BASE}/vip-movements/stats`, { headers: getAuthHeaders() });
+    if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+    const data = await res.json();
+    return data.data;
+  } catch (err) {
+    console.warn('Error fetching VIP stats:', err);
+    return null;
+  }
+}
+
+export async function createVIPMovement(movementData) {
+  const res = await fetch(`${API_BASE}/vip-movements`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify(movementData),
+  });
+
+  const data = await res.json();
+  if (!res.ok || !data.success) {
+    throw new Error(data.error || 'Failed to create VIP movement');
+  }
+  return data.data;
+}
+
+export async function updateVIPMovement(id, updateData) {
+  const res = await fetch(`${API_BASE}/vip-movements/${id}`, {
+    method: 'PUT',
+    headers: getAuthHeaders(),
+    body: JSON.stringify(updateData),
+  });
+
+  const data = await res.json();
+  if (!res.ok || !data.success) {
+    throw new Error(data.error || 'Failed to update VIP movement');
+  }
+  return data.data;
+}
+
+export async function deleteVIPMovement(id) {
+  const res = await fetch(`${API_BASE}/vip-movements/${id}`, {
+    method: 'DELETE',
+    headers: getAuthHeaders(),
+  });
+
+  const data = await res.json();
+  if (!res.ok || !data.success) {
+    throw new Error(data.error || 'Failed to delete VIP movement');
+  }
+  return true;
+}
+
+// ----------------------------------------------------
+// Ambulance Smart Route Calculation Endpoint
+// ----------------------------------------------------
+export async function calculateAmbulanceRoute(start, destination) {
+  const res = await fetch(`${API_BASE}/ambulance/route`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ start, destination }),
+  });
+
+  const data = await res.json();
+  if (!res.ok || !data.success) {
+    throw new Error(data.error || 'Failed to calculate ambulance route');
+  }
+  return data;
+}
+
+// ----------------------------------------------------
 // Application Data Endpoints
 // ----------------------------------------------------
 export async function fetchKPIs() {

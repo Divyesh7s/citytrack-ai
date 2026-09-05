@@ -128,31 +128,36 @@ class PlateOCR:
         Initialize the OCR engine.
 
         Args:
-            gpu: Whether to use GPU acceleration for PaddleOCR.
+            gpu: Whether to use GPU acceleration.
                  Set False for CPU-only environments.
-            lang: PaddleOCR language model to load. Indian plates are
-                  Latin-script/numeric only, so the English recognition
-                  model is sufficient and fastest.
+            lang: Language model to load.
         """
-        # Lazy import to avoid slow startup if not needed
-        import paddleocr
-
-        # PaddleOCR's constructor kwargs have changed names across releases
-        # (use_gpu -> device in 3.x). Try the modern signature first and
-        # fall back to the legacy one so this works across environments.
+        # Try PaddleOCR first, fall back to EasyOCR
+        self.backend = "paddleocr"
         try:
-            self.reader = paddleocr.PaddleOCR(
-                use_angle_cls=True,
-                lang=lang,
-                use_gpu=gpu,
-                show_log=False,
-            )
-        except TypeError:
-            self.reader = paddleocr.PaddleOCR(
-                use_angle_cls=True,
-                lang=lang,
-                show_log=False,
-            )
+            import paddleocr
+
+            # PaddleOCR's constructor kwargs have changed names across releases
+            # (use_gpu -> device in 3.x). Try the modern signature first and
+            # fall back to the legacy one so this works across environments.
+            try:
+                self.reader = paddleocr.PaddleOCR(
+                    use_angle_cls=True,
+                    lang=lang,
+                    use_gpu=gpu,
+                    show_log=False,
+                )
+            except TypeError:
+                self.reader = paddleocr.PaddleOCR(
+                    use_angle_cls=True,
+                    lang=lang,
+                    show_log=False,
+                )
+        except Exception as e:
+            logger.info(f"PaddleOCR not available or failed ({e}). Falling back to EasyOCR.")
+            import easyocr
+            self.reader = easyocr.Reader(["en"], gpu=gpu)
+            self.backend = "easyocr"
 
         self.preprocessor = PlatePreprocessor()
         self._initialized = True
@@ -243,11 +248,44 @@ class PlateOCR:
 
     def _run_ocr(self, image: np.ndarray) -> tuple[str, float]:
         """
-        Run PaddleOCR on a preprocessed image.
+        Run OCR on a preprocessed image using either PaddleOCR or EasyOCR.
 
         Returns:
             Tuple of (raw_text, confidence). Empty string and 0.0 if nothing detected.
         """
+        if getattr(self, "backend", "paddleocr") == "easyocr":
+            # EasyOCR path
+            try:
+                results = self.reader.readtext(image)
+            except Exception as e:
+                logger.error(f"EasyOCR error: {e}")
+                return "", 0.0
+
+            if not results:
+                return "", 0.0
+
+            texts = []
+            confs = []
+            for item in results:
+                if len(item) >= 3:
+                    _, text, conf = item[:3]
+                elif len(item) == 2:
+                    text, conf = item
+                else:
+                    continue
+                filtered = "".join(ch for ch in text.upper() if ch in self._ALLOWED_CHARS)
+                if filtered:
+                    texts.append(filtered)
+                    confs.append(float(conf))
+
+            if not texts:
+                return "", 0.0
+
+            full_text = "".join(texts).strip()
+            avg_conf = sum(confs) / len(confs) if confs else 0.0
+            return full_text, avg_conf
+
+        # PaddleOCR path
         image = self._ensure_bgr(image)
 
         # cls=True runs the angle classifier so slightly rotated plate

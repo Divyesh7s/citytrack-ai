@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { 
   Shield, LayoutDashboard, Video, Car, BarChart3, Bell, 
   Network, FileText, Settings, LogOut, Terminal, Volume2, 
-  VolumeX, Search, Radio, Wifi, Zap, Activity, Users
+  VolumeX, Search, Radio, Wifi, Zap, Activity, Users,
+  Navigation, ShieldAlert
 } from 'lucide-react';
 import { playCyberBeep, toggleCyberSound, isCyberSoundEnabled } from '../utils/cyberAudio';
 
@@ -14,6 +15,8 @@ export default function CyberCommandDeck({ activeView, setActiveView, onLogout, 
 
   const tickerMessages = [
     '>> [INTERCEPT // CAM-01 SG HIGHWAY] DL7CQ1939 VERIFIED • CONF: 95.0% • VEHICLE: CAR',
+    '>> [VIP MOVEMENT // CONVOY] PRIME MINISTER ESCORT ACTIVE • AIRPORT CORRIDOR SECURED',
+    '>> [AMBULANCE ROUTE // OPTIMIZER] GREEN CORRIDOR BYPASS ENGAGED • TRAFFIC DIVERSION ACTIVE',
     '>> [BOT-SORT // TRACKER] 14 ACTIVE TRAJECTORIES ACROSS 10 NODES • CMC OPTICAL-FLOW ACTIVE',
     '>> [SURVEILLANCE MATRIX] 10/10 SURVEILLANCE CAMERAS ONLINE • ZERO PACKET LOSS',
     '>> [AI PIPELINE // FASTAPI :8000] YOLOV8 + PADDLEOCR PP-OCRv4 ENGINE SYNCHRONIZED',
@@ -41,14 +44,16 @@ export default function CyberCommandDeck({ activeView, setActiveView, onLogout, 
 
   const navItems = [
     { id: 'dashboard', code: '01', label: 'OVERVIEW', icon: LayoutDashboard },
-    { id: 'cameras', code: '02', label: 'OPTICAL CAMS', icon: Video },
-    { id: 'tracking', code: '03', label: 'TARGET TRACK', icon: Car },
-    { id: 'analytics', code: '04', label: 'TELEMETRY', icon: BarChart3 },
-    { id: 'alerts', code: '05', label: 'BREACH ALERTS', icon: Bell, badge: '4' },
-    { id: 'network', code: '06', label: 'CCTV REGISTRY', icon: Network },
-    { id: 'reports', code: '07', label: 'INTEL LOGS', icon: FileText },
-    { id: 'missing', code: '08', label: 'MISSING PERSONS', icon: Users, badge: '2' },
-    { id: 'settings', code: '09', label: 'SYS CONFIG', icon: Settings },
+    { id: 'ambulance', code: '02', label: 'AMBULANCE ROUTE', icon: Navigation, badge: 'EMERG' },
+    { id: 'vip', code: '03', label: 'VIP CONVOYS', icon: ShieldAlert, badge: 'ESCORT' },
+    { id: 'missing', code: '04', label: 'MISSING PERSONS', icon: Users, badge: '2' },
+    { id: 'cameras', code: '05', label: 'OPTICAL CAMS', icon: Video },
+    { id: 'tracking', code: '06', label: 'TARGET TRACK', icon: Car },
+    { id: 'analytics', code: '07', label: 'TELEMETRY', icon: BarChart3 },
+    { id: 'alerts', code: '08', label: 'BREACH ALERTS', icon: Bell, badge: '4' },
+    { id: 'network', code: '09', label: 'CCTV REGISTRY', icon: Network },
+    { id: 'reports', code: '10', label: 'INTEL LOGS', icon: FileText },
+    { id: 'settings', code: '11', label: 'SYS CONFIG', icon: Settings },
   ];
 
   const handleNavClick = (id) => {
@@ -66,7 +71,7 @@ export default function CyberCommandDeck({ activeView, setActiveView, onLogout, 
       {/* Top Telemetry & Status HUD Bar */}
       <div className="cyber-hud-top">
         <div className="cyber-hud-left">
-          <div className="cyber-brand">
+          <div className="cyber-brand" onClick={() => handleNavClick('dashboard')} style={{ cursor: 'pointer' }}>
             <div className="cyber-brand-logo">
               <Terminal size={18} className="cyber-pulse-cyan" />
             </div>
@@ -82,6 +87,16 @@ export default function CyberCommandDeck({ activeView, setActiveView, onLogout, 
             <span className="cyber-blink-dot green"></span>
             <span className="cyber-mono">THREAT CON: NORMAL</span>
           </div>
+
+          <button 
+            className="cyber-telemetry-badge hide-mobile"
+            onClick={() => handleNavClick('missing')}
+            style={{ cursor: 'pointer', background: 'rgba(236, 72, 153, 0.12)', borderColor: 'rgba(236, 72, 153, 0.4)' }}
+            title="Open Facial Recognition & Missing Persons Tracking"
+          >
+            <Users size={12} style={{ color: '#ec4899' }} />
+            <span className="cyber-mono" style={{ color: '#f472b6' }}>MISSING: 2 SEARCHING</span>
+          </button>
 
           <div className="cyber-telemetry-badge hide-mobile">
             <Radio size={12} className="cyber-accent-green" />
