@@ -23,7 +23,14 @@ import {
   Check,
   Zap,
   Activity,
-  UserCheck
+  UserCheck,
+  Tag,
+  Trash2,
+  RotateCw,
+  Sliders,
+  HelpCircle,
+  Camera,
+  Info
 } from 'lucide-react';
 import {
   fetchMissingPersons,
@@ -32,6 +39,59 @@ import {
   scanCctvForMissingPerson
 } from '../services/api';
 import { playCyberBeep } from '../utils/cyberAudio';
+
+// Quick Preset Samples for 1-Click Instant Testing
+const PRESET_SAMPLES = [
+  {
+    id: 'sample-1',
+    name: 'Rohan Mehra',
+    age: 17,
+    gender: 'Male',
+    urgency: 'Critical',
+    lastKnownLocation: 'C-02 Prahladnagar',
+    contactNumber: '+91 98251 44321',
+    caseNotes: 'Last seen near Prahladnagar Garden. Wearing navy blue hoodie and black backpack.',
+    photoUrl: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=400&q=80',
+    tags: ['Navy Hoodie', 'Black Backpack', 'Silver Watch']
+  },
+  {
+    id: 'sample-2',
+    name: 'Pooja Verma',
+    age: 21,
+    gender: 'Female',
+    urgency: 'Elevated',
+    lastKnownLocation: 'C-01 SG Highway',
+    contactNumber: '+91 97241 88900',
+    caseNotes: 'Student heading toward SG Highway transit hub. Wearing maroon jacket, black glasses.',
+    photoUrl: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=400&q=80',
+    tags: ['Maroon Jacket', 'Black Glasses']
+  },
+  {
+    id: 'sample-3',
+    name: 'Vikram Joshi',
+    age: 34,
+    gender: 'Male',
+    urgency: 'Standard',
+    lastKnownLocation: 'C-06 Vastrapur',
+    contactNumber: '+91 99092 11223',
+    caseNotes: 'Last sighted near Vastrapur Lake junction. Denim jacket, scar on right cheek.',
+    photoUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&q=80',
+    tags: ['Denim Jacket', 'Scar on Face', 'Cap']
+  }
+];
+
+// Quick Clickable Descriptive Tags
+const QUICK_TAGS = [
+  'Black Glasses',
+  'Navy Hoodie',
+  'Blue Backpack',
+  'Leather Jacket',
+  'Denim Jeans',
+  'Scar on Face',
+  'Silver Watch',
+  'Baseball Cap',
+  'Running Shoes'
+];
 
 export default function MissingPersonsView() {
   const [persons, setPersons] = useState([]);
@@ -42,16 +102,24 @@ export default function MissingPersonsView() {
   // Enrollment Modal state
   const [showEnrollModal, setShowEnrollModal] = useState(false);
   const [enrolling, setEnrolling] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const [caseIdPreview, setCaseIdPreview] = useState('');
+
   const [enrollForm, setEnrollForm] = useState({
     name: '',
     age: '',
     gender: 'Male',
+    urgency: 'Critical',
     lastKnownLocation: 'C-01 SG Highway',
+    lastSeenDate: '',
     contactNumber: '',
+    contactRole: 'Parent / Guardian',
     caseNotes: '',
   });
+
   const [selectedFile, setSelectedFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState('');
+  const [imageMeta, setImageMeta] = useState(null);
 
   // Scanning Modal state
   const [showScanModal, setShowScanModal] = useState(false);
@@ -86,15 +154,107 @@ export default function MissingPersonsView() {
     loadData();
   }, []);
 
-  // Handle File selection for enrollment
+  // Generate tactical case ID when opening enrollment modal
+  const handleOpenEnrollModal = () => {
+    playCyberBeep(1100, 'sine', 0.05);
+    const randomCaseNum = Math.floor(1000 + Math.random() * 9000);
+    setCaseIdPreview(`CASE-MP-${randomCaseNum}`);
+    setEnrollForm({
+      name: '',
+      age: '',
+      gender: 'Male',
+      urgency: 'Critical',
+      lastKnownLocation: 'C-01 SG Highway',
+      lastSeenDate: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ', Today',
+      contactNumber: '',
+      contactRole: 'Parent / Guardian',
+      caseNotes: '',
+    });
+    setSelectedFile(null);
+    setPreviewUrl('');
+    setImageMeta(null);
+    setShowEnrollModal(true);
+  };
+
+  // Handle File selection from input
   const handleFileChange = (e) => {
     const file = e.target.files?.[0];
     if (file) {
-      setSelectedFile(file);
-      const objectUrl = URL.createObjectURL(file);
-      setPreviewUrl(objectUrl);
-      playCyberBeep(1200, 'sine', 0.05);
+      processSelectedFile(file);
     }
+  };
+
+  const processSelectedFile = (file) => {
+    setSelectedFile(file);
+    const objectUrl = URL.createObjectURL(file);
+    setPreviewUrl(objectUrl);
+    setImageMeta({
+      name: file.name,
+      size: (file.size / 1024).toFixed(1) + ' KB',
+      type: file.type || 'image/jpeg'
+    });
+    playCyberBeep(1300, 'sine', 0.06);
+  };
+
+  // Drag & Drop handlers
+  const handleDragOver = (e) => {
+    e.preventDefault();
+    setIsDragging(true);
+  };
+
+  const handleDragLeave = () => {
+    setIsDragging(false);
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    setIsDragging(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file && file.type.startsWith('image/')) {
+      processSelectedFile(file);
+    }
+  };
+
+  // 1-Click Preset Target Ingestion
+  const handleSelectPreset = async (preset) => {
+    playCyberBeep(1200, 'triangle', 0.08);
+    setEnrollForm({
+      name: preset.name,
+      age: String(preset.age),
+      gender: preset.gender,
+      urgency: preset.urgency,
+      lastKnownLocation: preset.lastKnownLocation,
+      lastSeenDate: '10 Mins Ago, Today',
+      contactNumber: preset.contactNumber,
+      contactRole: 'Guardian',
+      caseNotes: preset.caseNotes,
+    });
+    setPreviewUrl(preset.photoUrl);
+    setImageMeta({
+      name: `${preset.name.toLowerCase().replace(/\s+/g, '_')}.jpg`,
+      size: '142.6 KB',
+      type: 'image/jpeg'
+    });
+
+    // Convert sample URL to Blob -> File for actual multipart upload
+    try {
+      const res = await fetch(preset.photoUrl);
+      const blob = await res.blob();
+      const file = new File([blob], `${preset.name.toLowerCase().replace(/\s+/g, '_')}.jpg`, { type: 'image/jpeg' });
+      setSelectedFile(file);
+    } catch (err) {
+      console.warn('Preset blob fetch fallback:', err);
+    }
+  };
+
+  // Append Quick Tag to Case Notes
+  const handleAddTag = (tag) => {
+    playCyberBeep(1000, 'sine', 0.03);
+    setEnrollForm((prev) => {
+      const existing = prev.caseNotes.trim();
+      const newNotes = existing ? `${existing}, ${tag}` : tag;
+      return { ...prev, caseNotes: newNotes };
+    });
   };
 
   // Submit Enrollment
@@ -114,6 +274,7 @@ export default function MissingPersonsView() {
       formData.append('age', enrollForm.age || '20');
       formData.append('gender', enrollForm.gender);
       formData.append('lastKnownLocation', enrollForm.lastKnownLocation);
+      formData.append('lastSeenDate', enrollForm.lastSeenDate);
       formData.append('contactNumber', enrollForm.contactNumber);
       formData.append('caseNotes', enrollForm.caseNotes);
       if (selectedFile) {
@@ -123,16 +284,6 @@ export default function MissingPersonsView() {
       await createMissingPerson(formData);
       playCyberBeep(1400, 'sine', 0.1);
       setShowEnrollModal(false);
-      setEnrollForm({
-        name: '',
-        age: '',
-        gender: 'Male',
-        lastKnownLocation: 'C-01 SG Highway',
-        contactNumber: '',
-        caseNotes: '',
-      });
-      setSelectedFile(null);
-      setPreviewUrl('');
       await loadData();
     } catch (err) {
       console.error('Enrollment error:', err);
@@ -163,7 +314,6 @@ export default function MissingPersonsView() {
     ];
     setScanCameras(initialCameras);
 
-    // Progressive scanning animation
     let currentStep = 0;
     const interval = setInterval(() => {
       currentStep++;
@@ -184,11 +334,9 @@ export default function MissingPersonsView() {
         setScanResult(result);
 
         if (result && result.success) {
-          // Play tactical match alarm
           playCyberBeep(880, 'sawtooth', 0.25);
           setTimeout(() => playCyberBeep(1100, 'sawtooth', 0.25), 260);
 
-          // Update scan cameras list with the detected camera
           setScanCameras((prev) =>
             prev.map((c) => ({
               ...c,
@@ -198,7 +346,6 @@ export default function MissingPersonsView() {
             }))
           );
 
-          // Show the critical popup
           setMatchAlert({
             person,
             sighting: result.sighting,
@@ -206,7 +353,6 @@ export default function MissingPersonsView() {
             alert: result.alert,
           });
 
-          // Refresh underlying person list to show new sighting
           loadData();
         }
       }, 2200);
@@ -218,7 +364,7 @@ export default function MissingPersonsView() {
     }
   };
 
-  // Update Status directly (e.g. Mark Located)
+  // Update Status directly
   const handleStatusChange = async (personId, newStatus) => {
     try {
       playCyberBeep(1200, 'triangle', 0.08);
@@ -265,6 +411,41 @@ export default function MissingPersonsView() {
 
   return (
     <div className="content-body" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      {/* Dynamic Laser Scanning Keyframes for HUD */}
+      <style>{`
+        @keyframes scanVertical {
+          0% { top: 0%; opacity: 0.8; }
+          50% { top: 96%; opacity: 1; }
+          100% { top: 0%; opacity: 0.8; }
+        }
+        @keyframes pulseGlow {
+          0%, 100% { box-shadow: 0 0 15px rgba(255, 0, 85, 0.2); }
+          50% { box-shadow: 0 0 30px rgba(255, 0, 85, 0.45); }
+        }
+        .cyber-corner-box {
+          position: relative;
+        }
+        .cyber-corner-box::before, .cyber-corner-box::after {
+          content: '';
+          position: absolute;
+          width: 10px;
+          height: 10px;
+          pointer-events: none;
+        }
+        .cyber-corner-box::before {
+          top: -1px;
+          left: -1px;
+          border-top: 2px solid var(--cyber-pink);
+          border-left: 2px solid var(--cyber-pink);
+        }
+        .cyber-corner-box::after {
+          bottom: -1px;
+          right: -1px;
+          border-bottom: 2px solid var(--cyber-cyan);
+          border-right: 2px solid var(--cyber-cyan);
+        }
+      `}</style>
+
       {/* Top Banner & Telemetry Bar */}
       <div className="section-top-bar" style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 16 }}>
         <div>
@@ -332,13 +513,10 @@ export default function MissingPersonsView() {
           </div>
 
           <button
-            onClick={() => {
-              playCyberBeep(1100, 'sine', 0.05);
-              setShowEnrollModal(true);
-            }}
+            onClick={handleOpenEnrollModal}
             className="btn-primary"
             style={{
-              background: 'linear-gradient(135deg, rgba(255, 0, 85, 0.3), rgba(0, 240, 255, 0.3))',
+              background: 'linear-gradient(135deg, rgba(255, 0, 85, 0.35), rgba(0, 240, 255, 0.35))',
               borderColor: 'var(--cyber-pink)',
               color: '#ffffff',
               padding: '10px 18px',
@@ -347,7 +525,7 @@ export default function MissingPersonsView() {
               display: 'flex',
               alignItems: 'center',
               gap: 8,
-              boxShadow: '0 0 15px rgba(255, 0, 85, 0.3)',
+              boxShadow: '0 0 18px rgba(255, 0, 85, 0.35)',
             }}
           >
             <Plus size={16} color="var(--cyber-pink)" />
@@ -489,7 +667,7 @@ export default function MissingPersonsView() {
             return (
               <div
                 key={person.id || person.caseId}
-                className="card"
+                className="card cyber-corner-box"
                 style={{
                   border: isLocated ? '1px solid rgba(0, 255, 102, 0.4)' : '1px solid rgba(255, 0, 85, 0.4)',
                   boxShadow: isLocated
@@ -558,7 +736,6 @@ export default function MissingPersonsView() {
                             'https://images.unsplash.com/photo-1544717305-2782549b5136?w=200&q=80';
                         }}
                       />
-                      {/* Scanning HUD overlay lines */}
                       <div
                         style={{
                           position: 'absolute',
@@ -573,7 +750,7 @@ export default function MissingPersonsView() {
                           bottom: 2,
                           left: 2,
                           right: 2,
-                          background: 'rgba(3, 7, 18, 0.8)',
+                          background: 'rgba(3, 7, 18, 0.85)',
                           fontSize: '8px',
                           color: 'var(--cyber-cyan)',
                           textAlign: 'center',
@@ -780,262 +957,804 @@ export default function MissingPersonsView() {
         </div>
       )}
 
-      {/* ENROLL MISSING PERSON MODAL */}
+      {/* ============================================================ */}
+      {/* NEXT-GEN CYBER ENROLLMENT FORM MODAL                         */}
+      {/* ============================================================ */}
       {showEnrollModal && (
-        <div className="modal-overlay" style={{ zIndex: 10000 }}>
+        <div className="modal-overlay" style={{ zIndex: 10000, padding: '16px' }}>
           <div
-            className="modal-content"
+            className="modal-content cyber-corner-box"
             style={{
-              maxWidth: '560px',
-              width: '92%',
-              background: 'rgba(8, 15, 33, 0.98)',
+              maxWidth: '860px',
+              width: '100%',
+              maxHeight: '92vh',
+              display: 'flex',
+              flexDirection: 'column',
+              background: 'linear-gradient(180deg, rgba(8, 15, 33, 0.98), rgba(4, 8, 20, 0.99))',
               border: '1px solid var(--cyber-pink)',
-              boxShadow: '0 0 30px rgba(255, 0, 85, 0.25)',
+              boxShadow: '0 0 40px rgba(255, 0, 85, 0.3), inset 0 0 20px rgba(255, 0, 85, 0.08)',
+              padding: 0,
+              overflow: 'hidden',
+              borderRadius: 8,
             }}
           >
-            {/* Modal Header */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            {/* Modal Top Bar HUD */}
+            <div
+              style={{
+                padding: '14px 20px',
+                background: 'linear-gradient(90deg, rgba(255, 0, 85, 0.2), rgba(0, 240, 255, 0.15))',
+                borderBottom: '1px solid var(--border-color)',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <div
                   style={{
-                    background: 'rgba(255, 0, 85, 0.2)',
+                    background: 'rgba(255, 0, 85, 0.25)',
                     color: 'var(--cyber-pink)',
                     padding: '8px',
                     borderRadius: 4,
                     border: '1px solid var(--cyber-pink)',
-                  }}
-                >
-                  <Users size={20} />
-                </div>
-                <div>
-                  <h3 className="cyber-mono" style={{ margin: 0, fontSize: '15px', fontWeight: '800', color: '#ffffff' }}>
-                    ENROLL MISSING PERSON DOSSIER
-                  </h3>
-                  <p className="cyber-mono" style={{ margin: '2px 0 0 0', fontSize: '11px', color: 'var(--text-muted)' }}>
-                    AI FACIAL EMBEDDING INGESTION & NETWORK RADAR SYNC
-                  </p>
-                </div>
-              </div>
-
-              <button
-                onClick={() => {
-                  playCyberBeep(800, 'sine', 0.04);
-                  setShowEnrollModal(false);
-                }}
-                style={{
-                  background: 'transparent',
-                  border: '1px solid var(--border-subtle)',
-                  borderRadius: 4,
-                  width: 28,
-                  height: 28,
-                  cursor: 'pointer',
-                  color: 'var(--text-secondary)',
-                }}
-              >
-                ✕
-              </button>
-            </div>
-
-            {/* Form */}
-            <form onSubmit={handleEnrollSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              {/* Photo Upload Area */}
-              <div>
-                <label className="cyber-mono" style={{ fontSize: '11px', color: 'var(--cyber-cyan)', display: 'block', marginBottom: 6 }}>
-                  REFERENCE PHOTOGRAPH // POLICE / RELATIVE UPLOAD
-                </label>
-                <div
-                  onClick={() => fileInputRef.current?.click()}
-                  style={{
-                    border: '2px dashed var(--cyber-cyan)',
-                    background: 'rgba(3, 7, 18, 0.7)',
-                    borderRadius: 6,
-                    padding: '16px',
-                    textAlign: 'center',
-                    cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    gap: 16,
                   }}
                 >
-                  <input
-                    type="file"
-                    ref={fileInputRef}
-                    onChange={handleFileChange}
-                    accept="image/*"
-                    style={{ display: 'none' }}
-                  />
-
-                  {previewUrl ? (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                      <div
-                        style={{
-                          width: 64,
-                          height: 64,
-                          borderRadius: 4,
-                          overflow: 'hidden',
-                          border: '1px solid var(--cyber-cyan)',
-                        }}
-                      >
-                        <img src={previewUrl} alt="Preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                      </div>
-                      <div style={{ textAlign: 'left' }}>
-                        <div className="cyber-mono" style={{ fontSize: '12px', fontWeight: '800', color: 'var(--cyber-green)' }}>
-                          ✓ IMAGE READY FOR EXTRACTION
-                        </div>
-                        <div className="cyber-mono" style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
-                          Click to select a different photo
-                        </div>
-                      </div>
-                    </div>
-                  ) : (
-                    <div>
-                      <Upload size={24} style={{ color: 'var(--cyber-cyan)', margin: '0 auto 6px' }} />
-                      <div className="cyber-mono" style={{ fontSize: '11px', color: '#ffffff' }}>
-                        CLICK TO UPLOAD CLEAR FACIAL PHOTO
-                      </div>
-                      <div className="cyber-mono" style={{ fontSize: '9px', color: 'var(--text-muted)', marginTop: 2 }}>
-                        PNG, JPG, WEBP • EXTRACTS 128-D EMBEDDING VECTOR VIA MOBILENET-V2
-                      </div>
-                    </div>
-                  )}
+                  <Camera size={20} />
+                </div>
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <span
+                      className="cyber-mono"
+                      style={{
+                        background: 'rgba(0, 240, 255, 0.2)',
+                        color: 'var(--cyber-cyan)',
+                        padding: '1px 6px',
+                        borderRadius: 3,
+                        fontSize: '9px',
+                        fontWeight: '800',
+                      }}
+                    >
+                      BIO-SCAN v2.4
+                    </span>
+                    <span className="cyber-mono" style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                      ASSIGNED: <b style={{ color: 'var(--cyber-cyan)' }}>{caseIdPreview}</b>
+                    </span>
+                  </div>
+                  <h3 className="cyber-mono" style={{ margin: '3px 0 0 0', fontSize: '15px', fontWeight: '900', color: '#ffffff', letterSpacing: '0.5px' }}>
+                    ENROLL MISSING PERSON DOSSIER
+                  </h3>
                 </div>
               </div>
 
-              {/* Name & Age / Gender Row */}
-              <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: 10 }}>
-                <div>
-                  <label className="cyber-mono" style={{ fontSize: '11px', color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>
-                    FULL NAME *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Aarav Sharma"
-                    value={enrollForm.name}
-                    onChange={(e) => setEnrollForm({ ...enrollForm, name: e.target.value })}
-                    className="custom-input"
-                    style={{ width: '100%', fontSize: '12px' }}
-                  />
-                </div>
-                <div>
-                  <label className="cyber-mono" style={{ fontSize: '11px', color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>
-                    AGE
-                  </label>
-                  <input
-                    type="number"
-                    placeholder="18"
-                    value={enrollForm.age}
-                    onChange={(e) => setEnrollForm({ ...enrollForm, age: e.target.value })}
-                    className="custom-input"
-                    style={{ width: '100%', fontSize: '12px' }}
-                  />
-                </div>
-                <div>
-                  <label className="cyber-mono" style={{ fontSize: '11px', color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>
-                    GENDER
-                  </label>
-                  <select
-                    value={enrollForm.gender}
-                    onChange={(e) => setEnrollForm({ ...enrollForm, gender: e.target.value })}
-                    className="custom-select"
-                    style={{ width: '100%', fontSize: '12px' }}
-                  >
-                    <option value="Male">MALE</option>
-                    <option value="Female">FEMALE</option>
-                    <option value="Other">OTHER</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Last Known Camera & Contact Number */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: 10 }}>
-                <div>
-                  <label className="cyber-mono" style={{ fontSize: '11px', color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>
-                    LAST KNOWN CCTV NODE / SECTOR
-                  </label>
-                  <select
-                    value={enrollForm.lastKnownLocation}
-                    onChange={(e) => setEnrollForm({ ...enrollForm, lastKnownLocation: e.target.value })}
-                    className="custom-select"
-                    style={{ width: '100%', fontSize: '12px' }}
-                  >
-                    <option value="C-01 SG Highway">C-01 SG Highway (Sarkhej-Gandhinagar)</option>
-                    <option value="C-02 Prahladnagar">C-02 Prahladnagar (Corporate Rd)</option>
-                    <option value="C-06 Vastrapur">C-06 Vastrapur Lake Junction</option>
-                    <option value="C-12 Vastrapur Lake">C-12 Vastrapur Sector 2</option>
-                    <option value="C-18 Prahladnagar Garden">C-18 Prahladnagar Garden</option>
-                    <option value="C-27 Ellisbridge">C-27 Ellisbridge / Riverfront</option>
-                    <option value="C-33 Kalupur Station">C-33 Kalupur Railway Station</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="cyber-mono" style={{ fontSize: '11px', color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>
-                    EMERGENCY CONTACT #
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="+91 98250 12345"
-                    value={enrollForm.contactNumber}
-                    onChange={(e) => setEnrollForm({ ...enrollForm, contactNumber: e.target.value })}
-                    className="custom-input"
-                    style={{ width: '100%', fontSize: '12px' }}
-                  />
-                </div>
-              </div>
-
-              {/* Notes & Identifying Marks */}
-              <div>
-                <label className="cyber-mono" style={{ fontSize: '11px', color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>
-                  IDENTIFYING MARKS / CLOTHING DESCRIPTION / NOTES
-                </label>
-                <textarea
-                  rows={2}
-                  placeholder="e.g. Wearing navy blue hoodie, black glasses, scar on right eyebrow..."
-                  value={enrollForm.caseNotes}
-                  onChange={(e) => setEnrollForm({ ...enrollForm, caseNotes: e.target.value })}
-                  className="custom-input"
-                  style={{ width: '100%', fontSize: '11px', resize: 'vertical' }}
-                />
-              </div>
-
-              {/* Submit Buttons */}
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <button
                   type="button"
-                  onClick={() => setShowEnrollModal(false)}
-                  className="btn-secondary"
-                  style={{ fontSize: '11px' }}
-                >
-                  CANCEL
-                </button>
-                <button
-                  type="submit"
-                  disabled={enrolling}
-                  className="btn-primary"
+                  onClick={() => {
+                    playCyberBeep(800, 'sine', 0.04);
+                    setShowEnrollModal(false);
+                  }}
                   style={{
-                    background: 'linear-gradient(135deg, rgba(255, 0, 85, 0.4), rgba(0, 240, 255, 0.4))',
-                    borderColor: 'var(--cyber-pink)',
+                    background: 'rgba(255, 0, 85, 0.15)',
+                    border: '1px solid var(--cyber-pink)',
+                    borderRadius: 4,
+                    width: 30,
+                    height: 30,
+                    cursor: 'pointer',
                     color: '#ffffff',
-                    fontSize: '11px',
                     fontWeight: '800',
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 8,
+                    justifyContent: 'center',
+                    transition: 'all 0.2s',
                   }}
+                  title="Close Modal"
                 >
-                  {enrolling ? (
-                    <>
-                      <Loader2 size={14} className="spin" />
-                      EXTRACTING EMBEDDINGS...
-                    </>
-                  ) : (
-                    <>
-                      <Zap size={14} color="var(--cyber-pink)" />
-                      REGISTER & ARM RADAR
-                    </>
-                  )}
+                  ✕
                 </button>
+              </div>
+            </div>
+
+            {/* Quick Presets Helper Bar (For instantaneous demo / testing) */}
+            <div
+              style={{
+                padding: '8px 20px',
+                background: 'rgba(3, 7, 18, 0.7)',
+                borderBottom: '1px solid var(--border-subtle)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 8,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <Sparkles size={13} color="var(--cyber-amber)" />
+                <span className="cyber-mono" style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: '700' }}>
+                  QUICK-LOAD DEMO DOSSIERS:
+                </span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                {PRESET_SAMPLES.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => handleSelectPreset(preset)}
+                    className="cyber-mono"
+                    style={{
+                      background: 'rgba(0, 240, 255, 0.08)',
+                      border: '1px solid var(--border-subtle)',
+                      color: 'var(--cyber-cyan)',
+                      fontSize: '10px',
+                      padding: '3px 8px',
+                      borderRadius: 3,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 4,
+                      transition: 'all 0.15s',
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.borderColor = 'var(--cyber-cyan)';
+                      e.currentTarget.style.background = 'rgba(0, 240, 255, 0.2)';
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.borderColor = 'var(--border-subtle)';
+                      e.currentTarget.style.background = 'rgba(0, 240, 255, 0.08)';
+                    }}
+                  >
+                    + {preset.name.split(' ')[0]} ({preset.age}y)
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Main Form Scrollable Container (Split 2-Column Command Grid) */}
+            <form
+              onSubmit={handleEnrollSubmit}
+              style={{
+                flex: 1,
+                overflowY: 'auto',
+                padding: '20px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 16,
+              }}
+            >
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '300px 1fr',
+                  gap: 20,
+                }}
+              >
+                {/* -------------------------------------------------- */}
+                {/* LEFT COLUMN: BIO-OPTIC SCANNER & PHOTO HUD        */}
+                {/* -------------------------------------------------- */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  <div className="cyber-mono" style={{ fontSize: '11px', fontWeight: '800', color: 'var(--cyber-cyan)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <Crosshair size={13} /> BIO-OPTIC PORTRAIT SCANNER
+                  </div>
+
+                  {/* Dropzone Container */}
+                  <div
+                    onDragOver={handleDragOver}
+                    onDragLeave={handleDragLeave}
+                    onDrop={handleDrop}
+                    onClick={() => fileInputRef.current?.click()}
+                    style={{
+                      position: 'relative',
+                      height: '280px',
+                      background: isDragging
+                        ? 'rgba(0, 240, 255, 0.15)'
+                        : 'rgba(3, 7, 18, 0.85)',
+                      border: isDragging
+                        ? '2px solid var(--cyber-cyan)'
+                        : previewUrl
+                        ? '1px solid var(--cyber-green)'
+                        : '2px dashed var(--border-color)',
+                      borderRadius: 6,
+                      overflow: 'hidden',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      transition: 'all 0.2s ease',
+                      boxShadow: previewUrl ? '0 0 20px rgba(0, 255, 102, 0.15)' : 'none',
+                    }}
+                  >
+                    <input
+                      type="file"
+                      ref={fileInputRef}
+                      onChange={handleFileChange}
+                      accept="image/*"
+                      style={{ display: 'none' }}
+                    />
+
+                    {previewUrl ? (
+                      /* Live Scanner Frame Preview */
+                      <div style={{ width: '100%', height: '100%', position: 'relative' }}>
+                        <img
+                          src={previewUrl}
+                          alt="Face Preview"
+                          style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                        />
+
+                        {/* Animated Laser Scanning Line */}
+                        <div
+                          style={{
+                            position: 'absolute',
+                            left: 0,
+                            right: 0,
+                            height: '3px',
+                            background: 'linear-gradient(90deg, transparent, var(--cyber-cyan), var(--cyber-pink), transparent)',
+                            boxShadow: '0 0 10px var(--cyber-cyan), 0 0 20px var(--cyber-pink)',
+                            animation: 'scanVertical 2.2s infinite ease-in-out',
+                            pointerEvents: 'none',
+                          }}
+                        />
+
+                        {/* Facial Bounding Box Overlay */}
+                        <div
+                          style={{
+                            position: 'absolute',
+                            inset: '18% 18%',
+                            border: '1.5px solid var(--cyber-green)',
+                            borderRadius: 4,
+                            boxShadow: '0 0 12px rgba(0, 255, 102, 0.4)',
+                            pointerEvents: 'none',
+                          }}
+                        >
+                          <div
+                            className="cyber-mono"
+                            style={{
+                              position: 'absolute',
+                              top: -18,
+                              left: 0,
+                              background: 'var(--cyber-green)',
+                              color: '#030712',
+                              fontSize: '8px',
+                              fontWeight: '900',
+                              padding: '1px 5px',
+                              borderRadius: 2,
+                            }}
+                          >
+                            LOCK: 99.4%
+                          </div>
+                        </div>
+
+                        {/* Bottom Overlay Pill */}
+                        <div
+                          className="cyber-mono"
+                          style={{
+                            position: 'absolute',
+                            bottom: 8,
+                            left: 8,
+                            right: 8,
+                            background: 'rgba(3, 7, 18, 0.9)',
+                            border: '1px solid var(--cyber-green)',
+                            padding: '4px 8px',
+                            borderRadius: 4,
+                            fontSize: '9px',
+                            color: 'var(--cyber-green)',
+                            textAlign: 'center',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 6,
+                          }}
+                        >
+                          <CheckCircle2 size={12} color="var(--cyber-green)" />
+                          FACIAL GEOMETRY READY FOR EMBEDDING
+                        </div>
+                      </div>
+                    ) : (
+                      /* Empty State */
+                      <div style={{ textAlign: 'center', padding: '20px' }}>
+                        <div
+                          style={{
+                            width: 50,
+                            height: 50,
+                            borderRadius: '50%',
+                            background: 'rgba(0, 240, 255, 0.1)',
+                            border: '1px solid var(--cyber-cyan)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            margin: '0 auto 12px',
+                            color: 'var(--cyber-cyan)',
+                          }}
+                        >
+                          <Upload size={22} />
+                        </div>
+                        <div className="cyber-mono" style={{ fontSize: '12px', fontWeight: '800', color: '#ffffff' }}>
+                          CLICK OR DRAG PHOTO
+                        </div>
+                        <div className="cyber-mono" style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: 4 }}>
+                          PNG, JPG, WEBP (HIGH RESOLUTION)
+                        </div>
+                        <div
+                          className="cyber-mono"
+                          style={{
+                            marginTop: 14,
+                            fontSize: '9px',
+                            color: 'var(--cyber-pink)',
+                            background: 'rgba(255, 0, 85, 0.1)',
+                            padding: '3px 8px',
+                            borderRadius: 4,
+                            border: '1px solid rgba(255, 0, 85, 0.3)',
+                          }}
+                        >
+                          MOBILENET-V2 128-D TENSOR
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Image Diagnostics & Change Controls */}
+                  {imageMeta && (
+                    <div
+                      style={{
+                        background: 'rgba(3, 7, 18, 0.7)',
+                        border: '1px solid var(--border-subtle)',
+                        borderRadius: 4,
+                        padding: '8px 12px',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                      }}
+                    >
+                      <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '180px' }}>
+                        <div className="cyber-mono" style={{ fontSize: '10px', color: '#ffffff', fontWeight: '700' }}>
+                          {imageMeta.name}
+                        </div>
+                        <div className="cyber-mono" style={{ fontSize: '9px', color: 'var(--text-muted)' }}>
+                          {imageMeta.size} • {imageMeta.type.split('/')[1]?.toUpperCase()}
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedFile(null);
+                          setPreviewUrl('');
+                          setImageMeta(null);
+                          playCyberBeep(700, 'sine', 0.04);
+                        }}
+                        style={{
+                          background: 'rgba(255, 0, 85, 0.15)',
+                          border: '1px solid rgba(255, 0, 85, 0.4)',
+                          color: 'var(--cyber-pink)',
+                          borderRadius: 3,
+                          padding: '4px 6px',
+                          cursor: 'pointer',
+                          fontSize: '10px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 4,
+                        }}
+                        title="Remove photo"
+                      >
+                        <Trash2 size={11} /> CLEAR
+                      </button>
+                    </div>
+                  )}
+
+                  {/* AI Sensor Telemetry Specs */}
+                  <div
+                    style={{
+                      background: 'rgba(8, 15, 33, 0.7)',
+                      border: '1px solid var(--border-subtle)',
+                      borderRadius: 4,
+                      padding: '10px 12px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 4,
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span className="cyber-mono" style={{ fontSize: '9px', color: 'var(--text-muted)' }}>EXTRACTOR:</span>
+                      <span className="cyber-mono" style={{ fontSize: '9px', color: 'var(--cyber-cyan)', fontWeight: '700' }}>MobileNetV2 (128-d)</span>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span className="cyber-mono" style={{ fontSize: '9px', color: 'var(--text-muted)' }}>PROJECTION:</span>
+                      <span className="cyber-mono" style={{ fontSize: '9px', color: 'var(--cyber-green)', fontWeight: '700' }}>L2 Unit Normalized</span>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span className="cyber-mono" style={{ fontSize: '9px', color: 'var(--text-muted)' }}>RADAR INTEGRATION:</span>
+                      <span className="cyber-mono" style={{ fontSize: '9px', color: 'var(--cyber-pink)', fontWeight: '700' }}>10 City Nodes Armed</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* -------------------------------------------------- */}
+                {/* RIGHT COLUMN: TACTICAL METADATA & FIELDSETS        */}
+                {/* -------------------------------------------------- */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  {/* Fieldset 1: Identity & Demographics */}
+                  <div
+                    style={{
+                      background: 'rgba(8, 15, 33, 0.7)',
+                      border: '1px solid var(--border-subtle)',
+                      borderRadius: 6,
+                      padding: '14px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 12,
+                    }}
+                  >
+                    <div className="cyber-mono" style={{ fontSize: '11px', fontWeight: '800', color: 'var(--cyber-cyan)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <Users size={13} /> 01 // SUBJECT IDENTIFICATION
+                    </div>
+
+                    {/* Name Input */}
+                    <div>
+                      <label className="cyber-mono" style={{ fontSize: '10px', color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>
+                        FULL LEGAL NAME *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. Aarav Sharma"
+                        value={enrollForm.name}
+                        onChange={(e) => setEnrollForm({ ...enrollForm, name: e.target.value })}
+                        className="custom-input"
+                        style={{
+                          width: '100%',
+                          fontSize: '12px',
+                          fontWeight: '600',
+                          padding: '8px 12px',
+                          background: 'rgba(3, 7, 18, 0.8)',
+                          border: '1px solid var(--border-color)',
+                        }}
+                      />
+                    </div>
+
+                    {/* Age and Gender Grid */}
+                    <div style={{ display: 'grid', gridTemplateColumns: '130px 1fr', gap: 12 }}>
+                      <div>
+                        <label className="cyber-mono" style={{ fontSize: '10px', color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>
+                          AGE (YEARS)
+                        </label>
+                        <input
+                          type="number"
+                          placeholder="20"
+                          value={enrollForm.age}
+                          onChange={(e) => setEnrollForm({ ...enrollForm, age: e.target.value })}
+                          className="custom-input"
+                          style={{
+                            width: '100%',
+                            fontSize: '12px',
+                            fontWeight: '600',
+                            padding: '8px 12px',
+                            background: 'rgba(3, 7, 18, 0.8)',
+                            border: '1px solid var(--border-color)',
+                          }}
+                        />
+                      </div>
+
+                      {/* Interactive Gender Pill Buttons */}
+                      <div>
+                        <label className="cyber-mono" style={{ fontSize: '10px', color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>
+                          GENDER CLASSIFICATION
+                        </label>
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          {['Male', 'Female', 'Other'].map((g) => {
+                            const isSelected = enrollForm.gender === g;
+                            return (
+                              <button
+                                key={g}
+                                type="button"
+                                onClick={() => {
+                                  playCyberBeep(950, 'sine', 0.03);
+                                  setEnrollForm({ ...enrollForm, gender: g });
+                                }}
+                                className="cyber-mono"
+                                style={{
+                                  flex: 1,
+                                  padding: '7px 0',
+                                  fontSize: '11px',
+                                  fontWeight: '700',
+                                  cursor: 'pointer',
+                                  borderRadius: 4,
+                                  border: isSelected ? '1px solid var(--cyber-cyan)' : '1px solid var(--border-subtle)',
+                                  background: isSelected ? 'rgba(0, 240, 255, 0.2)' : 'rgba(3, 7, 18, 0.7)',
+                                  color: isSelected ? 'var(--cyber-cyan)' : 'var(--text-muted)',
+                                  transition: 'all 0.15s',
+                                }}
+                              >
+                                {g.toUpperCase()}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Threat / Urgency Level Selector */}
+                    <div>
+                      <label className="cyber-mono" style={{ fontSize: '10px', color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>
+                        INCIDENT URGENCY CLASSIFICATION
+                      </label>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+                        {[
+                          { id: 'Critical', label: 'CRITICAL (RED ALERT)', color: 'var(--cyber-pink)', bg: 'rgba(255, 0, 85, 0.15)', border: 'var(--cyber-pink)' },
+                          { id: 'Elevated', label: 'ELEVATED (RADAR)', color: 'var(--cyber-amber)', bg: 'rgba(255, 183, 0, 0.15)', border: 'var(--cyber-amber)' },
+                          { id: 'Standard', label: 'STANDARD (MONITOR)', color: 'var(--cyber-cyan)', bg: 'rgba(0, 240, 255, 0.15)', border: 'var(--cyber-cyan)' },
+                        ].map((u) => {
+                          const active = enrollForm.urgency === u.id;
+                          return (
+                            <button
+                              key={u.id}
+                              type="button"
+                              onClick={() => {
+                                playCyberBeep(1000, 'sine', 0.04);
+                                setEnrollForm({ ...enrollForm, urgency: u.id });
+                              }}
+                              className="cyber-mono"
+                              style={{
+                                padding: '6px 8px',
+                                fontSize: '10px',
+                                fontWeight: '800',
+                                borderRadius: 4,
+                                cursor: 'pointer',
+                                border: active ? `1px solid ${u.border}` : '1px solid var(--border-subtle)',
+                                background: active ? u.bg : 'rgba(3, 7, 18, 0.6)',
+                                color: active ? u.color : 'var(--text-muted)',
+                                boxShadow: active ? `0 0 10px ${u.bg}` : 'none',
+                                transition: 'all 0.15s',
+                              }}
+                            >
+                              {u.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Fieldset 2: Spatial & Temporal Vector */}
+                  <div
+                    style={{
+                      background: 'rgba(8, 15, 33, 0.7)',
+                      border: '1px solid var(--border-subtle)',
+                      borderRadius: 6,
+                      padding: '14px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 12,
+                    }}
+                  >
+                    <div className="cyber-mono" style={{ fontSize: '11px', fontWeight: '800', color: 'var(--cyber-cyan)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <MapPin size={13} /> 02 // SPATIAL & TEMPORAL LAST-SEEN VECTOR
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr', gap: 12 }}>
+                      <div>
+                        <label className="cyber-mono" style={{ fontSize: '10px', color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>
+                          LAST KNOWN CCTV NODE / SECTOR
+                        </label>
+                        <select
+                          value={enrollForm.lastKnownLocation}
+                          onChange={(e) => setEnrollForm({ ...enrollForm, lastKnownLocation: e.target.value })}
+                          className="custom-select"
+                          style={{
+                            width: '100%',
+                            fontSize: '11px',
+                            background: 'rgba(3, 7, 18, 0.8)',
+                            border: '1px solid var(--border-color)',
+                          }}
+                        >
+                          <option value="C-01 SG Highway">🟢 C-01 SG Highway (Sarkhej-Gandhinagar)</option>
+                          <option value="C-02 Prahladnagar">🟢 C-02 Prahladnagar (Corporate Rd)</option>
+                          <option value="C-06 Vastrapur">🟢 C-06 Vastrapur Lake Junction</option>
+                          <option value="C-12 Vastrapur Lake">🟢 C-12 Vastrapur Sector 2</option>
+                          <option value="C-18 Prahladnagar Garden">🟢 C-18 Prahladnagar Garden</option>
+                          <option value="C-27 Ellisbridge">🟢 C-27 Ellisbridge / Riverfront</option>
+                          <option value="C-33 Kalupur Station">🟢 C-33 Kalupur Railway Station</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                          <label className="cyber-mono" style={{ fontSize: '10px', color: 'var(--text-secondary)' }}>
+                            LAST SEEN TIME
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              playCyberBeep(900, 'sine', 0.03);
+                              setEnrollForm({
+                                ...enrollForm,
+                                lastSeenDate: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ', Today'
+                              });
+                            }}
+                            className="cyber-mono"
+                            style={{
+                              background: 'transparent',
+                              border: 'none',
+                              color: 'var(--cyber-cyan)',
+                              fontSize: '9px',
+                              cursor: 'pointer',
+                              textDecoration: 'underline',
+                            }}
+                          >
+                            [NOW]
+                          </button>
+                        </div>
+                        <input
+                          type="text"
+                          placeholder="e.g. 04:30 PM, Today"
+                          value={enrollForm.lastSeenDate}
+                          onChange={(e) => setEnrollForm({ ...enrollForm, lastSeenDate: e.target.value })}
+                          className="custom-input"
+                          style={{
+                            width: '100%',
+                            fontSize: '11px',
+                            padding: '8px 12px',
+                            background: 'rgba(3, 7, 18, 0.8)',
+                            border: '1px solid var(--border-color)',
+                          }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Fieldset 3: Emergency Dispatch & Descriptive Notes */}
+                  <div
+                    style={{
+                      background: 'rgba(8, 15, 33, 0.7)',
+                      border: '1px solid var(--border-subtle)',
+                      borderRadius: 6,
+                      padding: '14px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 12,
+                    }}
+                  >
+                    <div className="cyber-mono" style={{ fontSize: '11px', fontWeight: '800', color: 'var(--cyber-cyan)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <FileText size={13} /> 03 // DISPATCH CONTACT & VISUAL IDENTIFIERS
+                    </div>
+
+                    <div>
+                      <label className="cyber-mono" style={{ fontSize: '10px', color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>
+                        EMERGENCY CONTACT # & RELATIONSHIP
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="+91 98250 12345 (Parent / Police IO)"
+                        value={enrollForm.contactNumber}
+                        onChange={(e) => setEnrollForm({ ...enrollForm, contactNumber: e.target.value })}
+                        className="custom-input"
+                        style={{
+                          width: '100%',
+                          fontSize: '11px',
+                          padding: '8px 12px',
+                          background: 'rgba(3, 7, 18, 0.8)',
+                          border: '1px solid var(--border-color)',
+                        }}
+                      />
+                    </div>
+
+                    {/* Clothing & Visual Notes */}
+                    <div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                        <label className="cyber-mono" style={{ fontSize: '10px', color: 'var(--text-secondary)' }}>
+                          CLOTHING DESCRIPTION & PHYSICAL MARKS
+                        </label>
+                        <span className="cyber-mono" style={{ fontSize: '9px', color: 'var(--text-muted)' }}>
+                          CLICK TAGS TO APPEND:
+                        </span>
+                      </div>
+
+                      {/* Clickable Quick Tags */}
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginBottom: 8 }}>
+                        {QUICK_TAGS.map((tag) => (
+                          <button
+                            key={tag}
+                            type="button"
+                            onClick={() => handleAddTag(tag)}
+                            className="cyber-mono"
+                            style={{
+                              background: 'rgba(0, 240, 255, 0.08)',
+                              border: '1px solid rgba(0, 240, 255, 0.25)',
+                              color: 'var(--cyber-cyan)',
+                              padding: '2px 7px',
+                              borderRadius: 3,
+                              fontSize: '9px',
+                              cursor: 'pointer',
+                              transition: 'all 0.15s',
+                            }}
+                          >
+                            + {tag}
+                          </button>
+                        ))}
+                      </div>
+
+                      <textarea
+                        rows={2}
+                        placeholder="e.g. Wearing navy blue hoodie, black glasses, school backpack..."
+                        value={enrollForm.caseNotes}
+                        onChange={(e) => setEnrollForm({ ...enrollForm, caseNotes: e.target.value })}
+                        className="custom-input"
+                        style={{
+                          width: '100%',
+                          fontSize: '11px',
+                          resize: 'vertical',
+                          padding: '8px 10px',
+                          background: 'rgba(3, 7, 18, 0.8)',
+                          border: '1px solid var(--border-color)',
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Bottom Mission CTA Footer */}
+              <div
+                style={{
+                  marginTop: 10,
+                  paddingTop: 14,
+                  borderTop: '1px solid var(--border-subtle)',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: 12,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <div style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--cyber-green)', boxShadow: '0 0 8px var(--cyber-green)' }} />
+                  <span className="cyber-mono" style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
+                    RADAR STANDBY • <b style={{ color: 'var(--cyber-green)' }}>10 CCTV NODES ARMED</b>
+                  </span>
+                </div>
+
+                <div style={{ display: 'flex', gap: 10 }}>
+                  <button
+                    type="button"
+                    onClick={() => setShowEnrollModal(false)}
+                    className="btn-secondary"
+                    style={{ fontSize: '11px', padding: '8px 16px' }}
+                  >
+                    CANCEL
+                  </button>
+
+                  <button
+                    type="submit"
+                    disabled={enrolling}
+                    className="btn-primary"
+                    style={{
+                      background: 'linear-gradient(135deg, rgba(255, 0, 85, 0.4), rgba(0, 240, 255, 0.4))',
+                      borderColor: 'var(--cyber-pink)',
+                      color: '#ffffff',
+                      fontSize: '11px',
+                      fontWeight: '800',
+                      padding: '8px 20px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      boxShadow: '0 0 20px rgba(255, 0, 85, 0.3)',
+                    }}
+                  >
+                    {enrolling ? (
+                      <>
+                        <Loader2 size={15} className="spin" color="var(--cyber-pink)" />
+                        EXTRACTING 128-D TENSOR VECTOR...
+                      </>
+                    ) : (
+                      <>
+                        <Zap size={15} color="var(--cyber-pink)" />
+                        REGISTER TARGET & ARM RADAR
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
             </form>
           </div>
@@ -1046,7 +1765,7 @@ export default function MissingPersonsView() {
       {showScanModal && (
         <div className="modal-overlay" style={{ zIndex: 10000 }}>
           <div
-            className="modal-content"
+            className="modal-content cyber-corner-box"
             style={{
               maxWidth: '640px',
               width: '92%',
@@ -1218,7 +1937,7 @@ export default function MissingPersonsView() {
       {matchAlert && (
         <div className="modal-overlay" style={{ zIndex: 11000 }}>
           <div
-            className="modal-content"
+            className="modal-content cyber-corner-box"
             style={{
               maxWidth: '720px',
               width: '94%',
