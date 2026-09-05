@@ -8,6 +8,7 @@ import AlertsView from './views/AlertsView';
 import CameraNetworkView from './views/CameraNetworkView';
 import AuthView from './views/AuthView';
 import ReportsView from './views/ReportsView';
+import MissingPersonsView from './views/MissingPersonsView';
 import SettingsView from './views/SettingsView';
 import { getStoredUser, fetchCurrentUser, logoutUser } from './services/api';
 
@@ -40,6 +41,7 @@ export default function App() {
       case 'alerts': return <AlertsView />;
       case 'network': return <CameraNetworkView />;
       case 'reports': return <ReportsView />;
+      case 'missing': return <MissingPersonsView />;
       case 'settings': return <SettingsView />;
       default: return <DashboardView />;
     }

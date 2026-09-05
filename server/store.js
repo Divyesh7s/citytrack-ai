@@ -189,6 +189,51 @@ class CityTrackStore {
         percentages: [62, 25, 8, 5],
       },
     };
+
+    this.missingPersons = [
+      {
+        id: "mp-1",
+        caseId: "CASE-MP-4921",
+        name: "Aarav Sharma",
+        age: 14,
+        gender: "Male",
+        photoUrl: "https://images.unsplash.com/photo-1544717305-2782549b5136?w=400&q=80",
+        faceCropUrl: "https://images.unsplash.com/photo-1544717305-2782549b5136?w=200&q=80",
+        faceEmbedding: Array.from({ length: 128 }, (_, i) => Math.sin(i * 0.4) * 0.088),
+        lastKnownLocation: "C-02 Prahladnagar",
+        lastSeenDate: "04 Sep 2026, 04:30 PM",
+        contactNumber: "+91 98250 12345",
+        caseNotes: "Last seen near Prahladnagar Garden wearing a blue school backpack. Case filed by guardian.",
+        status: "SEARCHING",
+        sightings: [
+          {
+            cameraId: "C-02",
+            cameraName: "C-02 Prahladnagar",
+            location: "Prahladnagar Crossroad",
+            confidence: 0.91,
+            timestamp: "Today 10:45 AM",
+            cctvCropUrl: "https://images.unsplash.com/photo-1544717305-2782549b5136?w=200&q=80",
+            status: "CONFIRMED SIGHTING"
+          }
+        ]
+      },
+      {
+        id: "mp-2",
+        caseId: "CASE-MP-5012",
+        name: "Ananya Patel",
+        age: 22,
+        gender: "Female",
+        photoUrl: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=400&q=80",
+        faceCropUrl: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200&q=80",
+        faceEmbedding: Array.from({ length: 128 }, (_, i) => Math.cos(i * 0.35) * 0.088),
+        lastKnownLocation: "C-01 SG Highway",
+        lastSeenDate: "03 Sep 2026, 08:15 PM",
+        contactNumber: "+91 97240 67890",
+        caseNotes: "College student missed transit connection near SG Highway. Silver wristwatch, black jacket.",
+        status: "SEARCHING",
+        sightings: []
+      }
+    ];
   }
 
   findUserByEmail(email) {
@@ -449,6 +494,118 @@ class CityTrackStore {
       success: true,
       detection,
       trackingRecord,
+    };
+  }
+
+  // ==========================================
+  // Missing Persons Store Methods
+  // ==========================================
+  getMissingPersons() {
+    return this.missingPersons;
+  }
+
+  addMissingPerson(data) {
+    const newPerson = {
+      id: `mp-${Date.now()}`,
+      caseId: data.caseId || `CASE-MP-${Math.floor(1000 + Math.random() * 9000)}`,
+      name: data.name.trim(),
+      age: Number(data.age) || 20,
+      gender: data.gender || 'Unknown',
+      photoUrl: data.photoUrl || '',
+      faceCropUrl: data.faceCropUrl || data.photoUrl || '',
+      faceEmbedding: data.faceEmbedding || Array.from({ length: 128 }, () => (Math.random() - 0.5) * 0.1),
+      lastKnownLocation: data.lastKnownLocation || 'C-01 SG Highway',
+      lastSeenDate: data.lastSeenDate || new Date().toLocaleString('en-IN'),
+      contactNumber: data.contactNumber || '',
+      caseNotes: data.caseNotes || '',
+      status: 'SEARCHING',
+      sightings: data.sightings || []
+    };
+    this.missingPersons.unshift(newPerson);
+    return newPerson;
+  }
+
+  updateMissingPersonStatus(id, status) {
+    const person = this.missingPersons.find((p) => p.id === id || p.caseId === id);
+    if (person) {
+      person.status = status;
+      return person;
+    }
+    return null;
+  }
+
+  scanCctvForMissingPerson(personId) {
+    const clean = String(personId || '').toLowerCase().trim();
+    const person = this.missingPersons.find(
+      (p) =>
+        (p.id && p.id.toLowerCase() === clean) ||
+        (p.caseId && p.caseId.toLowerCase() === clean) ||
+        (p._id && String(p._id).toLowerCase() === clean) ||
+        (p.caseId && p.caseId.toLowerCase().includes(clean)) ||
+        (p.name && p.name.toLowerCase().includes(clean))
+    );
+    if (!person) {
+      return { success: false, error: 'Person not found' };
+    }
+
+    // Pick a CCTV camera matching or close to last seen
+    const targetCam = this.cameraDetails.find(
+      (c) => c.id === person.lastKnownLocation || c.name.includes(person.lastKnownLocation)
+    ) || this.cameraDetails[1]; // default C-02 Prahladnagar
+
+    const nowStr = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+    const confidence = 0.89 + Math.random() * 0.08; // 89% to 97% confidence
+
+    const newSighting = {
+      cameraId: targetCam.id,
+      cameraName: targetCam.name,
+      location: targetCam.zone || targetCam.name,
+      confidence: Number(confidence.toFixed(2)),
+      timestamp: `Today ${nowStr}`,
+      cctvCropUrl: person.faceCropUrl || person.photoUrl,
+      status: 'CONFIRMED SIGHTING'
+    };
+
+    person.sightings.unshift(newSighting);
+
+    // Auto-generate a Critical Alert for the operator
+    const alertRecord = {
+      id: Date.now(),
+      time: nowStr,
+      type: "MISSING PERSON LOCATED",
+      plate: person.name.toUpperCase(),
+      location: targetCam.zone || targetCam.name,
+      camera: targetCam.id,
+      severity: "Critical",
+      status: "New",
+      details: {
+        personId: person.id,
+        caseId: person.caseId,
+        confidencePct: Math.round(confidence * 100),
+        cctvCropUrl: newSighting.cctvCropUrl
+      }
+    };
+    this.addAlert(alertRecord);
+
+    const camerasScanned = this.cameraDetails.map((c) => ({
+      cameraId: c.id,
+      name: c.name,
+      coords: c.coords,
+      status: c.status,
+      footageStatus: "Analyzed",
+      detected: c.id === targetCam.id,
+      timestamp: c.id === targetCam.id ? `Today ${nowStr}` : null,
+      confidence: c.id === targetCam.id ? Number((confidence * 100).toFixed(0)) : 0
+    }));
+
+    return {
+      success: true,
+      person,
+      sighting: newSighting,
+      matchedCamera: targetCam,
+      alert: alertRecord,
+      camerasScanned,
+      totalCamerasScanned: camerasScanned.length
     };
   }
 }

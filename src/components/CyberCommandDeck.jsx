@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { 
   Shield, LayoutDashboard, Video, Car, BarChart3, Bell, 
   Network, FileText, Settings, LogOut, Terminal, Volume2, 
-  VolumeX, Search, Radio, Wifi, Zap, Activity
+  VolumeX, Search, Radio, Wifi, Zap, Activity, Users
 } from 'lucide-react';
 import { playCyberBeep, toggleCyberSound, isCyberSoundEnabled } from '../utils/cyberAudio';
 
@@ -47,7 +47,8 @@ export default function CyberCommandDeck({ activeView, setActiveView, onLogout, 
     { id: 'alerts', code: '05', label: 'BREACH ALERTS', icon: Bell, badge: '4' },
     { id: 'network', code: '06', label: 'GRID NODES', icon: Network },
     { id: 'reports', code: '07', label: 'INTEL LOGS', icon: FileText },
-    { id: 'settings', code: '08', label: 'SYS CONFIG', icon: Settings },
+    { id: 'missing', code: '08', label: 'MISSING PERSONS', icon: Users, badge: '2' },
+    { id: 'settings', code: '09', label: 'SYS CONFIG', icon: Settings },
   ];
 
   const handleNavClick = (id) => {

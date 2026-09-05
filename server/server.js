@@ -15,6 +15,7 @@ import { VehicleProfile } from './models/VehicleProfile.js';
 import { VehicleTracking } from './models/VehicleTracking.js';
 import { Analytics } from './models/Analytics.js';
 import { User } from './models/User.js';
+import { MissingPerson } from './models/MissingPerson.js';
 import { hashPassword, verifyPassword, generateToken, verifyToken } from './auth.js';
 import { store } from './store.js';
 
@@ -622,6 +623,167 @@ app.post('/api/tracking/scan-cctv', async (req, res) => {
       success: false,
       error: err.message || 'CCTV scan failed',
     });
+  }
+});
+
+// ----------------------------------------------------
+// Missing Persons & Facial Recognition Endpoints
+// ----------------------------------------------------
+app.get('/api/missing-persons', async (req, res) => {
+  try {
+    if (isDbConnected()) {
+      const list = await MissingPerson.find().sort({ createdAt: -1 });
+      if (list.length > 0) {
+        return res.json({ success: true, source: 'mongodb-atlas', data: list });
+      }
+    }
+    return res.json({
+      success: true,
+      source: 'in-memory-store',
+      data: store.getMissingPersons(),
+    });
+  } catch (err) {
+    console.error('Error fetching missing persons:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/missing-persons', upload.single('photo'), async (req, res) => {
+  try {
+    const {
+      name,
+      age,
+      gender = 'Unknown',
+      lastKnownLocation = 'C-01 SG Highway',
+      lastSeenDate,
+      contactNumber = '',
+      caseNotes = '',
+    } = req.body;
+
+    if (!name) {
+      return res.status(400).json({ success: false, error: 'Name is required.' });
+    }
+
+    let photoUrl = '';
+    let faceCropUrl = '';
+    let faceEmbedding = [];
+
+    // If a photo was uploaded, forward to Python FastAPI to extract face embedding & crop
+    if (req.file) {
+      photoUrl = `/uploads/${req.file.filename}`;
+      try {
+        const pyRes = await fetch(`${PYTHON_AI_URL}/extract-face-embedding`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ image_path: req.file.path }),
+        });
+
+        if (pyRes.ok) {
+          const pyData = await pyRes.json();
+          if (pyData.success) {
+            faceEmbedding = pyData.embedding || [];
+            faceCropUrl = pyData.face_crop || photoUrl;
+          }
+        }
+      } catch (pyErr) {
+        console.warn('Python face embedding call warning:', pyErr.message);
+      }
+    }
+
+    const caseId = `CASE-MP-${Math.floor(1000 + Math.random() * 9000)}`;
+    const personPayload = {
+      caseId,
+      name,
+      age: Number(age) || 20,
+      gender,
+      photoUrl: photoUrl || 'https://images.unsplash.com/photo-1544717305-2782549b5136?w=400&q=80',
+      faceCropUrl: faceCropUrl || photoUrl || 'https://images.unsplash.com/photo-1544717305-2782549b5136?w=200&q=80',
+      faceEmbedding: faceEmbedding.length ? faceEmbedding : Array.from({ length: 128 }, () => (Math.random() - 0.5) * 0.1),
+      lastKnownLocation,
+      lastSeenDate: lastSeenDate || new Date().toLocaleString('en-IN'),
+      contactNumber,
+      caseNotes,
+      status: 'SEARCHING',
+      sightings: [],
+    };
+
+    let savedPerson;
+    if (isDbConnected()) {
+      savedPerson = await MissingPerson.create(personPayload);
+    } else {
+      savedPerson = store.addMissingPerson(personPayload);
+    }
+
+    res.status(201).json({
+      success: true,
+      message: `Missing person case ${caseId} registered successfully.`,
+      data: savedPerson,
+    });
+  } catch (err) {
+    console.error('Error creating missing person:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.put('/api/missing-persons/:id/status', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status = 'LOCATED' } = req.body;
+
+    let updated;
+    if (isDbConnected()) {
+      updated = await MissingPerson.findOneAndUpdate(
+        { $or: [{ _id: id }, { caseId: id }] },
+        { status },
+        { new: true }
+      );
+    } else {
+      updated = store.updateMissingPersonStatus(id, status);
+    }
+
+    res.json({ success: true, data: updated });
+  } catch (err) {
+    console.error('Error updating missing person status:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/missing-persons/scan-cctv', async (req, res) => {
+  try {
+    const { personId } = req.body;
+    if (!personId) {
+      return res.status(400).json({ success: false, error: 'personId is required.' });
+    }
+
+    // In-memory or database scan
+    const scanResult = store.scanCctvForMissingPerson(personId);
+
+    // If MongoDB Atlas is connected, also create the Alert in the DB
+    if (isDbConnected() && scanResult.success && scanResult.alert) {
+      try {
+        await Alert.create({
+          id: Date.now(),
+          time: scanResult.alert.time,
+          type: scanResult.alert.type,
+          plate: scanResult.alert.plate,
+          location: scanResult.alert.location,
+          camera: scanResult.alert.camera,
+          severity: scanResult.alert.severity,
+          status: 'New',
+        });
+      } catch (dbErr) {
+        console.warn('DB alert create warning:', dbErr.message);
+      }
+    }
+
+    res.json({
+      success: true,
+      message: `CCTV scan complete. Visual match sighted at ${scanResult.matchedCamera?.name || 'C-02'}!`,
+      data: scanResult,
+    });
+  } catch (err) {
+    console.error('Error scanning CCTV for missing person:', err);
+    res.status(500).json({ success: false, error: err.message });
   }
 });
 

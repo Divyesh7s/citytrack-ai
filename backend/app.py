@@ -23,6 +23,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from citytrack_ai import ANPRPipeline
+from citytrack_ai.face_engine import FaceEngine
 
 # Setup logging
 logging.basicConfig(
@@ -47,6 +48,10 @@ app.add_middleware(
 logger.info("Initializing ANPR pipeline...")
 pipeline = ANPRPipeline()
 logger.info("ANPR pipeline successfully loaded.")
+
+logger.info("Initializing Facial Recognition & Person Embedding Engine...")
+face_engine = FaceEngine()
+logger.info("Face Engine successfully loaded.")
 
 
 class DetectionRequest(BaseModel):
@@ -393,6 +398,111 @@ def scan_cctv_pool(payload: CCTVPoolScanRequest):
         "sightings_found": len([r for r in results_by_camera if r.get("detected")]),
         "results": results_by_camera,
         "scan_time_sec": total_time,
+    }
+
+
+# ======================================================================
+# Missing Persons & Facial Recognition Endpoints
+# ======================================================================
+
+class FaceEmbeddingRequest(BaseModel):
+    image_path: Optional[str] = None
+    image_base64: Optional[str] = None
+
+
+class TargetFaceItem(BaseModel):
+    id: str
+    name: str
+    embedding: list[float]
+
+
+class FaceMatchRequest(BaseModel):
+    image_path: Optional[str] = None
+    image_base64: Optional[str] = None
+    targets: list[TargetFaceItem] = []
+    threshold: float = 0.65
+
+
+@app.post("/extract-face-embedding")
+def extract_face_embedding(payload: FaceEmbeddingRequest):
+    """
+    Extracts detected face crop and 128-d normalized embedding from an uploaded photo.
+    """
+    img = None
+    if payload.image_path and os.path.exists(payload.image_path):
+        img = cv2.imread(payload.image_path)
+    elif payload.image_base64:
+        raw_b64 = payload.image_base64
+        if "," in raw_b64:
+            raw_b64 = raw_b64.split(",", 1)[1]
+        img_bytes = base64.b64decode(raw_b64)
+        nparr = np.frombuffer(img_bytes, np.uint8)
+        img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+
+    if img is None:
+        raise HTTPException(status_code=400, detail="Invalid image input. Provide image_path or image_base64.")
+
+    crop = face_engine.crop_face_or_person(img)
+    embedding = face_engine.compute_embedding(crop)
+
+    # Encode crop as base64 JPEG
+    crop_b64 = None
+    if crop is not None and crop.size > 0:
+        _, encoded = cv2.imencode(".jpg", crop)
+        crop_b64 = f"data:image/jpeg;base64,{base64.b64encode(encoded).decode('utf-8')}"
+
+    return {
+        "success": True,
+        "embedding": embedding,
+        "face_crop": crop_b64,
+        "vector_dimensions": len(embedding)
+    }
+
+
+@app.post("/match-faces-cctv")
+def match_faces_cctv(payload: FaceMatchRequest):
+    """
+    Scans a CCTV camera frame for persons, extracts face embeddings, and matches against targets.
+    """
+    img = None
+    if payload.image_path and os.path.exists(payload.image_path):
+        img = cv2.imread(payload.image_path)
+    elif payload.image_base64:
+        raw_b64 = payload.image_base64
+        if "," in raw_b64:
+            raw_b64 = raw_b64.split(",", 1)[1]
+        img_bytes = base64.b64decode(raw_b64)
+        nparr = np.frombuffer(img_bytes, np.uint8)
+        img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+
+    if img is None:
+        raise HTTPException(status_code=400, detail="Invalid frame input.")
+
+    targets_dict = [{"id": t.id, "name": t.name, "embedding": t.embedding} for t in payload.targets]
+    raw_matches = face_engine.scan_cctv_frame(img, targets_dict, threshold=payload.threshold)
+
+    formatted_matches = []
+    for m in raw_matches:
+        crop_b64 = None
+        crop = m.get("crop")
+        if crop is not None and crop.size > 0:
+            _, encoded = cv2.imencode(".jpg", crop)
+            crop_b64 = f"data:image/jpeg;base64,{base64.b64encode(encoded).decode('utf-8')}"
+
+        formatted_matches.append({
+            "target_id": m["target_id"],
+            "target_name": m["target_name"],
+            "similarity": m["similarity"],
+            "confidence_pct": m["confidence_pct"],
+            "bbox": m["bbox"],
+            "person_conf": m["person_conf"],
+            "crop_base64": crop_b64
+        })
+
+    return {
+        "success": True,
+        "matches": formatted_matches,
+        "total_matches": len(formatted_matches)
     }
 
 
