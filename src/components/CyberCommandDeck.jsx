@@ -1,3 +1,4 @@
+import React, { useState, useEffect } from 'react';
 import { 
   Shield, LayoutDashboard, Video, Car, BarChart3, Bell, 
   Network, FileText, Settings, LogOut, Terminal, Volume2, 
