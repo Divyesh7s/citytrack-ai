@@ -144,6 +144,44 @@ export async function fetchCameras() {
   }
 }
 
+export async function onboardCamera(cameraData) {
+  const res = await fetch(`${API_BASE}/cameras`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify(cameraData),
+  });
+  if (!res.ok) {
+    const err = await res.json();
+    throw new Error(err.error || 'Failed to onboard camera');
+  }
+  return res.json();
+}
+
+export async function bulkImportCameras(camerasList) {
+  const res = await fetch(`${API_BASE}/cameras/bulk`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ cameras: camerasList }),
+  });
+  if (!res.ok) {
+    const err = await res.json();
+    throw new Error(err.error || 'Failed to bulk import cameras');
+  }
+  return res.json();
+}
+
+export async function fetchGapAnalysis() {
+  try {
+    const res = await fetch(`${API_BASE}/cameras/gap-analysis`, { headers: getAuthHeaders() });
+    if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+    const json = await res.json();
+    return json.data;
+  } catch (err) {
+    console.warn('Error fetching gap analysis:', err);
+    return null;
+  }
+}
+
 export async function fetchTracking(query = 'GJ01AB1234') {
   try {
     const res = await fetch(`${API_BASE}/tracking?query=${encodeURIComponent(query)}`, { headers: getAuthHeaders() });

@@ -480,6 +480,72 @@ app.get('/api/cameras', async (req, res) => {
   });
 });
 
+app.post('/api/cameras', async (req, res) => {
+  try {
+    const cameraData = req.body;
+    if (!cameraData.name && !cameraData.zone) {
+      return res.status(400).json({ success: false, error: 'Camera name or zone is required.' });
+    }
+    const newCamera = store.onboardCamera(cameraData);
+    if (isDbConnected()) {
+      try {
+        await Camera.create({
+          cameraId: newCamera.id,
+          name: newCamera.name,
+          department: newCamera.department,
+          vmsVendor: newCamera.vmsVendor,
+          cameraType: newCamera.cameraType,
+          status: newCamera.status,
+          coords: newCamera.coords,
+          condition: newCamera.condition,
+          color: newCamera.color,
+          resolution: newCamera.resolution,
+          storageRetentionDays: newCamera.storageRetentionDays,
+          rtspUrl: newCamera.rtspUrl,
+        });
+      } catch (dbErr) {
+        console.warn('DB camera save warning:', dbErr.message);
+      }
+    }
+    res.status(201).json({
+      success: true,
+      message: `Camera ${newCamera.id} successfully onboarded to Gujarat CCTV Registry.`,
+      data: newCamera,
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/cameras/bulk', async (req, res) => {
+  try {
+    const { cameras = [] } = req.body;
+    if (!Array.isArray(cameras) || cameras.length === 0) {
+      return res.status(400).json({ success: false, error: 'Array of cameras is required for bulk import.' });
+    }
+    const result = store.bulkImportCameras(cameras);
+    res.status(201).json({
+      success: true,
+      message: `Bulk onboarding complete: ${result.importedCount} cameras integrated into Registry.`,
+      data: result,
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get('/api/cameras/gap-analysis', (req, res) => {
+  try {
+    const analysis = store.getGapAnalysis();
+    res.json({
+      success: true,
+      data: analysis,
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 // ----------------------------------------------------
 // Vehicle Tracking & Multi-CCTV Route Reconstructor
 // ----------------------------------------------------

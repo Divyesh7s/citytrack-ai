@@ -300,47 +300,121 @@ export default function VehicleTrackingView() {
         ))}
       </div>
 
-      {/* Blacklist Warning Banner if vehicle is flagged */}
-      {profile.isBlacklisted && (
+      {/* eGujCop & VAHAN National Police / Transport Registry Intercept Banner */}
+      {profile.isBlacklisted ? (
         <div
           style={{
             background: 'rgba(255, 0, 85, 0.12)',
             border: '1px solid var(--cyber-pink)',
             borderRadius: '4px',
-            padding: '12px 18px',
+            padding: '14px 20px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            boxShadow: '0 0 15px var(--cyber-pink-glow)',
+            boxShadow: '0 0 20px var(--cyber-pink-glow)',
+            flexWrap: 'wrap',
+            gap: 12,
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div style={{ background: 'var(--cyber-pink)', padding: '7px', borderRadius: '4px', color: '#030712', display: 'flex' }}>
-              <ShieldAlert size={20} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+            <div style={{ background: 'var(--cyber-pink)', padding: '8px', borderRadius: '4px', color: '#030712', display: 'flex' }}>
+              <ShieldAlert size={24} />
             </div>
             <div>
-              <div className="cyber-mono" style={{ fontWeight: '800', color: 'var(--cyber-pink)', fontSize: '13px', letterSpacing: '0.5px' }}>
-                CRITICAL INTERCEPT: BLACKLISTED TARGET SIGHTED
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span className="cyber-mono" style={{ fontWeight: '800', color: 'var(--cyber-pink)', fontSize: '13px', letterSpacing: '0.5px' }}>
+                  CRITICAL INTERCEPT: eGujCop / VAHAN HOTLIST MATCH
+                </span>
+                <span
+                  className="cyber-mono"
+                  style={{
+                    background: 'rgba(255, 0, 85, 0.25)',
+                    color: '#ffffff',
+                    fontSize: '9px',
+                    fontWeight: '800',
+                    padding: '2px 6px',
+                    borderRadius: '2px',
+                    border: '1px solid var(--cyber-pink)'
+                  }}
+                >
+                  eGujCop CCTNS FIR #2026/8492
+                </span>
+                <span
+                  className="cyber-mono"
+                  style={{
+                    background: 'rgba(255, 183, 0, 0.2)',
+                    color: 'var(--cyber-amber)',
+                    fontSize: '9px',
+                    fontWeight: '800',
+                    padding: '2px 6px',
+                    borderRadius: '2px',
+                    border: '1px solid var(--cyber-amber)'
+                  }}
+                >
+                  VAHAN-4 STOLEN VEHICLE
+                </span>
               </div>
-              <div className="cyber-mono" style={{ color: 'var(--text-secondary)', fontSize: '11px', marginTop: 2 }}>
-                Plate <b style={{ color: '#ffffff' }}>{profile.plate}</b> is actively flagged by Law Enforcement. Reason: <b style={{ color: 'var(--cyber-pink)' }}>{profile.blacklistReason || 'Stolen / Wanted in Incident'}</b>
+              <div className="cyber-mono" style={{ color: 'var(--text-secondary)', fontSize: '11px', marginTop: 4 }}>
+                Target Plate <b style={{ color: '#ffffff' }}>{profile.plate}</b> ({profile.model}) • Flag: <b style={{ color: 'var(--cyber-pink)' }}>{profile.blacklistReason || 'Stolen Vehicle / Police Alert'}</b>
+                {profile.ownerName && (
+                  <span> • Reg Owner: <b style={{ color: '#ffffff' }}>{profile.ownerName}</b> • RTO: <b style={{ color: 'var(--cyber-cyan)' }}>{profile.rtoAuthority || 'GJ-01'}</b></span>
+                )}
               </div>
+            </div>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span
+              className="cyber-mono"
+              style={{
+                background: 'var(--cyber-pink)',
+                color: '#030712',
+                fontSize: '11px',
+                fontWeight: '800',
+                padding: '6px 14px',
+                borderRadius: '4px',
+                letterSpacing: '0.5px',
+                boxShadow: '0 0 12px var(--cyber-pink-glow)'
+              }}
+            >
+              ACTIVE INTERCEPT DIRECTIVE
+            </span>
+          </div>
+        </div>
+      ) : (
+        <div
+          style={{
+            background: 'rgba(0, 240, 255, 0.06)',
+            border: '1px solid rgba(0, 240, 255, 0.25)',
+            borderRadius: '4px',
+            padding: '10px 18px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 10,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <CheckCircle2 size={16} color="var(--cyber-green)" />
+            <div className="cyber-mono" style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>
+              DATABASE CROSS-REFERENCE: <b style={{ color: 'var(--cyber-cyan)' }}>{profile.databaseSource || 'VAHAN-4 National Vehicle Registry'}</b>
+              {profile.ownerName && <span> • OWNER: <b style={{ color: '#ffffff' }}>{profile.ownerName}</b></span>}
+              {profile.rtoAuthority && <span> • RTO: <b style={{ color: '#ffffff' }}>{profile.rtoAuthority}</b></span>}
             </div>
           </div>
           <span
             className="cyber-mono"
             style={{
-              background: 'var(--cyber-pink)',
-              color: '#030712',
+              background: 'rgba(0, 255, 102, 0.12)',
+              color: 'var(--cyber-green)',
               fontSize: '10px',
-              fontWeight: '800',
-              padding: '4px 10px',
-              borderRadius: '4px',
-              letterSpacing: '0.5px',
-              boxShadow: '0 0 10px var(--cyber-pink-glow)'
+              fontWeight: '700',
+              padding: '3px 8px',
+              borderRadius: '3px',
+              border: '1px solid rgba(0, 255, 102, 0.3)'
             }}
           >
-            ACTIVE INTERCEPT
+            {profile.vahanStatus || 'VAHAN VERIFIED CLEAR'}
           </span>
         </div>
       )}
@@ -499,11 +573,51 @@ export default function VehicleTrackingView() {
             <div className="meta-row">
               <span>LAST SIGHTED</span> <b>{profile.lastSeen || '10 May, 10:21 PM'}</b>
             </div>
-            <div className="meta-row" style={{ borderBottom: 'none' }}>
+            <div className="meta-row">
               <span>ROUTE STATUS</span>{' '}
               <b style={{ color: routeMetrics?.status?.includes('Exit') ? 'var(--cyber-pink)' : 'var(--cyber-green)' }}>
                 {routeMetrics?.status || 'IN TRANSIT'}
               </b>
+            </div>
+
+            {/* Official Police Database Cross-Reference Section */}
+            <div style={{ marginTop: 14, paddingTop: 10, borderTop: '1px solid var(--border-subtle)' }}>
+              <div className="cyber-mono" style={{ fontSize: '10px', color: 'var(--cyber-cyan)', fontWeight: '700', marginBottom: 6, letterSpacing: '0.5px' }}>
+                eGujCop / VAHAN-4 REGISTRY
+              </div>
+              <div className="meta-row">
+                <span>DATABASE</span> <b style={{ fontSize: '10px' }}>{profile.databaseSource ? 'eGujCop + VAHAN-4' : 'VAHAN-4'}</b>
+              </div>
+              {profile.ownerName && (
+                <div className="meta-row">
+                  <span>REG. OWNER</span> <b style={{ color: '#ffffff' }}>{profile.ownerName}</b>
+                </div>
+              )}
+              {profile.rtoAuthority && (
+                <div className="meta-row">
+                  <span>RTO JURISDICTION</span> <b>{profile.rtoAuthority}</b>
+                </div>
+              )}
+              {profile.chassisNumber && (
+                <div className="meta-row">
+                  <span>CHASSIS NO.</span> <b style={{ fontSize: '10px' }}>{profile.chassisNumber}</b>
+                </div>
+              )}
+              {profile.engineNumber && (
+                <div className="meta-row">
+                  <span>ENGINE NO.</span> <b style={{ fontSize: '10px' }}>{profile.engineNumber}</b>
+                </div>
+              )}
+              {profile.insuranceStatus && (
+                <div className="meta-row">
+                  <span>INSURANCE</span> <b style={{ color: 'var(--cyber-green)', fontSize: '10px' }}>{profile.insuranceStatus}</b>
+                </div>
+              )}
+              {profile.pucStatus && (
+                <div className="meta-row" style={{ borderBottom: 'none' }}>
+                  <span>PUC COMPLIANCE</span> <b style={{ color: 'var(--cyber-green)', fontSize: '10px' }}>{profile.pucStatus}</b>
+                </div>
+              )}
             </div>
           </div>
 
