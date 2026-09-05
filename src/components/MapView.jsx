@@ -117,20 +117,27 @@ export default function MapView({
       return cameras.map((camera) => ({
         id: camera.id,
         coords: camera.coords,
-        name: `${camera.name} [${camera.condition || camera.status || 'ACTIVE'}]`,
+        name: camera.name,
+        department: camera.department || 'Gujarat Police (Home Dept)',
+        cameraType: camera.cameraType || 'Fixed 1080p Dome',
+        vmsVendor: camera.vmsVendor || 'Hikvision iVMS',
+        rtspUrl: camera.rtspUrl || `rtsp://stream.citytrack.gov.in:554/live/${(camera.id || 'c1').toLowerCase()}`,
+        resolution: camera.resolution || '1080p FHD',
+        storageRetentionDays: camera.storageRetentionDays || 15,
         color: getCyberPinColor(camera.status, camera.condition),
-        status: camera.status,
+        status: camera.status || 'Online',
+        condition: camera.condition || 'Fluid',
       }));
     }
     return [
-      { coords: [23.0450, 72.5200], name: 'C-01 SG Highway [FLUID]', color: '#00ff66' },
-      { coords: [23.0120, 72.5100], name: 'C-02 Prahladnagar [FLUID]', color: '#00ff66' },
-      { coords: [23.0600, 72.5900], name: 'C-42 Shahibaug [CONGESTED]', color: '#ff0055' },
-      { coords: [23.0350, 72.5300], name: 'C-06 Vastrapur [MODERATE]', color: '#ffb700' },
-      { coords: [23.0380, 72.5280], name: 'C-12 Vastrapur Lake [FLUID]', color: '#00ff66' },
-      { coords: [23.0140, 72.5080], name: 'C-18 Prahladnagar Garden [FLUID]', color: '#00ff66' },
-      { coords: [23.0220, 72.5710], name: 'C-27 Ellisbridge [FLUID]', color: '#00ff66' },
-      { coords: [23.0270, 72.6010], name: 'C-33 Kalupur Station [MODERATE]', color: '#ffb700' },
+      { id: 'C-01', coords: [23.0450, 72.5200], name: 'C-01 SG Highway', department: 'Gujarat Police (Home Dept)', cameraType: 'PTZ 4K ANPR', vmsVendor: 'Hikvision iVMS', rtspUrl: 'rtsp://stream.citytrack.gov.in:554/live/c01', resolution: '4K UHD', storageRetentionDays: 30, color: '#00ff66', status: 'Online', condition: 'Fluid' },
+      { id: 'C-02', coords: [23.0120, 72.5100], name: 'C-02 Prahladnagar', department: 'Ahmedabad Municipal Corp (AMC)', cameraType: 'Fixed 1080p Dome', vmsVendor: 'Dahua SmartPSS', rtspUrl: 'rtsp://stream.citytrack.gov.in:554/live/c02', resolution: '1080p FHD', storageRetentionDays: 15, color: '#00ff66', status: 'Online', condition: 'Fluid' },
+      { id: 'C-42', coords: [23.0600, 72.5900], name: 'C-42 Shahibaug Underpass', department: 'Gujarat Police (Home Dept)', cameraType: 'PTZ 4K ANPR', vmsVendor: 'Milestone XProtect', rtspUrl: 'rtsp://stream.citytrack.gov.in:554/live/c42', resolution: '4K UHD', storageRetentionDays: 30, color: '#ff0055', status: 'Online', condition: 'Congested' },
+      { id: 'C-06', coords: [23.0350, 72.5300], name: 'C-06 Vastrapur', department: 'RTO Gujarat', cameraType: 'High-Speed ANPR', vmsVendor: 'Hanwha Wisenet', rtspUrl: 'rtsp://stream.citytrack.gov.in:554/live/c06', resolution: '4K UHD', storageRetentionDays: 15, color: '#ffb700', status: 'Online', condition: 'Moderate' },
+      { id: 'C-12', coords: [23.0380, 72.5280], name: 'C-12 Vastrapur Lake', department: 'Ahmedabad Municipal Corp (AMC)', cameraType: 'Panoramic 360', vmsVendor: 'Honeywell MAXPRO', rtspUrl: 'rtsp://stream.citytrack.gov.in:554/live/c12', resolution: '4K UHD', storageRetentionDays: 7, color: '#00ff66', status: 'Online', condition: 'Fluid' },
+      { id: 'C-18', coords: [23.0140, 72.5080], name: 'C-18 Prahladnagar Garden', department: 'Ahmedabad Municipal Corp (AMC)', cameraType: 'Fixed 1080p Dome', vmsVendor: 'Dahua SmartPSS', rtspUrl: 'rtsp://stream.citytrack.gov.in:554/live/c18', resolution: '1080p FHD', storageRetentionDays: 15, color: '#00ff66', status: 'Online', condition: 'Fluid' },
+      { id: 'C-27', coords: [23.0220, 72.5710], name: 'C-27 Ellisbridge', department: 'Gujarat Police (Home Dept)', cameraType: 'Thermal / Night-Vision', vmsVendor: 'Milestone XProtect', rtspUrl: 'rtsp://stream.citytrack.gov.in:554/live/c27', resolution: '1080p FHD', storageRetentionDays: 30, color: '#00ff66', status: 'Online', condition: 'Fluid' },
+      { id: 'C-33', coords: [23.0270, 72.6010], name: 'C-33 Kalupur Station', department: 'GSRTC (Transport Dept)', cameraType: 'PTZ 4K ANPR', vmsVendor: 'Hikvision iVMS', rtspUrl: 'rtsp://stream.citytrack.gov.in:554/live/c33', resolution: '4K UHD', storageRetentionDays: 15, color: '#ffb700', status: 'Online', condition: 'Moderate' },
     ];
   }, [pins, cameras]);
 
@@ -173,9 +180,52 @@ export default function MapView({
             radius={pin.radius || 6}
           >
             <Popup>
-              <div style={{ color: '#0F172A', fontSize: 12 }}>
-                <b>{pin.name}</b>
-                {pin.detail && <div style={{ fontSize: 11, marginTop: 4 }}>{pin.detail}</div>}
+              <div style={{ fontFamily: 'monospace', fontSize: '11px', color: '#0f172a', minWidth: '220px', padding: '2px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid #e2e8f0', paddingBottom: '4px', marginBottom: '6px' }}>
+                  <b style={{ color: '#0f172a', fontSize: '12px' }}>{pin.name}</b>
+                  <span style={{ 
+                    fontSize: '9px', 
+                    fontWeight: '700', 
+                    padding: '1px 5px', 
+                    borderRadius: '3px',
+                    background: pin.status === 'Online' ? '#dcfce7' : '#fee2e2',
+                    color: pin.status === 'Online' ? '#166534' : '#991b1b'
+                  }}>
+                    {pin.status?.toUpperCase() || 'ONLINE'}
+                  </span>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                  {pin.detail && <div style={{ fontSize: 11, marginBottom: 2 }}>{pin.detail}</div>}
+                  {pin.department && (
+                    <div style={{ color: '#475569' }}>
+                      <strong style={{ color: '#1e293b' }}>DEPT:</strong> {pin.department}
+                    </div>
+                  )}
+                  {pin.cameraType && (
+                    <div style={{ color: '#475569' }}>
+                      <strong style={{ color: '#1e293b' }}>TYPE:</strong> {pin.cameraType} {pin.resolution ? `(${pin.resolution})` : ''}
+                    </div>
+                  )}
+                  {pin.vmsVendor && (
+                    <div style={{ color: '#475569' }}>
+                      <strong style={{ color: '#1e293b' }}>VMS:</strong> {pin.vmsVendor} {pin.storageRetentionDays ? `• ${pin.storageRetentionDays}d Retention` : ''}
+                    </div>
+                  )}
+                  {pin.rtspUrl && (
+                    <div style={{ 
+                      background: '#f1f5f9', 
+                      padding: '3px 6px', 
+                      borderRadius: '3px', 
+                      color: '#0284c7', 
+                      fontSize: '10px', 
+                      marginTop: '4px',
+                      wordBreak: 'break-all',
+                      fontFamily: 'monospace'
+                    }}>
+                      RTSP: {pin.rtspUrl}
+                    </div>
+                  )}
+                </div>
               </div>
             </Popup>
           </CircleMarker>

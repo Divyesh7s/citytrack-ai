@@ -96,20 +96,20 @@ class CityTrackStore {
     ];
 
     this.cameraDetails = [
-      { id: "C-01", name: "C-01 SG Highway", status: "Online", coords: [23.0450, 72.5200], zone: "SG Highway", condition: "Fluid", color: "#0D9488" },
-      { id: "C-02", name: "C-02 Prahladnagar", status: "Online", coords: [23.0120, 72.5100], zone: "Prahladnagar", condition: "Fluid", color: "#0D9488" },
-      { id: "C-03", name: "C-03 Shivranjani", status: "Online", coords: [23.0250, 72.5300], zone: "Shivranjani", condition: "Fluid", color: "#0D9488" },
-      { id: "C-04", name: "C-04 Satellite", status: "Online", coords: [23.0300, 72.5150], zone: "Satellite", condition: "Fluid", color: "#0D9488" },
-      { id: "C-05", name: "C-05 Bopal", status: "Online", coords: [23.0350, 72.4700], zone: "Bopal", condition: "Fluid", color: "#0D9488" },
-      { id: "C-06", name: "C-06 Vastrapur", status: "Online", coords: [23.0350, 72.5300], zone: "Vastrapur", condition: "Moderate", color: "#D97706" },
-      { id: "C-07", name: "C-07 Iscon Cross Road", status: "Online", coords: [23.0280, 72.5050], zone: "Iscon", condition: "Fluid", color: "#0D9488" },
-      { id: "C-08", name: "C-08 Naroda Road", status: "Online", coords: [23.0700, 72.6300], zone: "Naroda", condition: "Fluid", color: "#0D9488" },
-      { id: "C-09", name: "C-09 Maninagar", status: "Online", coords: [22.9970, 72.6000], zone: "Maninagar", condition: "Fluid", color: "#0D9488" },
-      { id: "C-12", name: "C-12 Vastrapur Lake", status: "Online", coords: [23.0380, 72.5280], zone: "Vastrapur", condition: "Fluid", color: "#0D9488" },
-      { id: "C-18", name: "C-18 Prahladnagar Garden", status: "Online", coords: [23.0140, 72.5080], zone: "Prahladnagar", condition: "Fluid", color: "#0D9488" },
-      { id: "C-27", name: "C-27 Ellisbridge", status: "Online", coords: [23.0220, 72.5710], zone: "Ellisbridge", condition: "Fluid", color: "#0D9488" },
-      { id: "C-33", name: "C-33 Kalupur Station", status: "Online", coords: [23.0270, 72.6010], zone: "Kalupur", condition: "Moderate", color: "#D97706" },
-      { id: "C-42", name: "C-42 Shahibaug Underpass", status: "Online", coords: [23.0600, 72.5900], zone: "Shahibaug", condition: "Congested", color: "#E11D48" },
+      { id: "C-01", name: "C-01 SG Highway", department: "Gujarat Police (Home Dept)", cameraType: "PTZ 4K ANPR", vmsVendor: "Hikvision iVMS", status: "Online", coords: [23.0450, 72.5200], zone: "SG Highway", condition: "Fluid", color: "#0D9488", resolution: "4K UHD", storageRetentionDays: 15, rtspUrl: "rtsp://stream.citytrack.gov.in:554/live/c01" },
+      { id: "C-02", name: "C-02 Prahladnagar", department: "Gujarat Police (Home Dept)", cameraType: "PTZ 4K ANPR", vmsVendor: "Dahua DSS", status: "Online", coords: [23.0120, 72.5100], zone: "Prahladnagar", condition: "Fluid", color: "#0D9488", resolution: "4K UHD", storageRetentionDays: 15, rtspUrl: "rtsp://stream.citytrack.gov.in:554/live/c02" },
+      { id: "C-03", name: "C-03 Shivranjani", department: "Ahmedabad Municipal Corp (AMC)", cameraType: "Fixed 1080p Dome", vmsVendor: "Milestone XProtect", status: "Online", coords: [23.0250, 72.5300], zone: "Shivranjani", condition: "Fluid", color: "#0D9488", resolution: "1080p", storageRetentionDays: 30, rtspUrl: "rtsp://stream.citytrack.gov.in:554/live/c03" },
+      { id: "C-04", name: "C-04 Satellite", department: "Ahmedabad Municipal Corp (AMC)", cameraType: "Fixed 1080p Dome", vmsVendor: "Milestone XProtect", status: "Online", coords: [23.0300, 72.5150], zone: "Satellite", condition: "Fluid", color: "#0D9488", resolution: "1080p", storageRetentionDays: 30, rtspUrl: "rtsp://stream.citytrack.gov.in:554/live/c04" },
+      { id: "C-05", name: "C-05 Bopal", department: "RTO Gujarat", cameraType: "PTZ 4K ANPR", vmsVendor: "Hanwha Wave", status: "Online", coords: [23.0350, 72.4700], zone: "Bopal", condition: "Fluid", color: "#0D9488", resolution: "4K UHD", storageRetentionDays: 15, rtspUrl: "rtsp://stream.citytrack.gov.in:554/live/c05" },
+      { id: "C-06", name: "C-06 Vastrapur", department: "Gujarat Police (Home Dept)", cameraType: "PTZ 4K ANPR", vmsVendor: "Hikvision iVMS", status: "Online", coords: [23.0350, 72.5300], zone: "Vastrapur", condition: "Moderate", color: "#D97706", resolution: "4K UHD", storageRetentionDays: 15, rtspUrl: "rtsp://stream.citytrack.gov.in:554/live/c06" },
+      { id: "C-07", name: "C-07 Iscon Cross Road", department: "RTO Gujarat", cameraType: "PTZ 4K ANPR", vmsVendor: "Hanwha Wave", status: "Online", coords: [23.0280, 72.5050], zone: "Iscon", condition: "Fluid", color: "#0D9488", resolution: "4K UHD", storageRetentionDays: 15, rtspUrl: "rtsp://stream.citytrack.gov.in:554/live/c07" },
+      { id: "C-08", name: "C-08 Naroda Road", department: "Food & Civil Supplies", cameraType: "Fixed 1080p Bullet", vmsVendor: "Honeywell MAXPRO", status: "Online", coords: [23.0700, 72.6300], zone: "Naroda", condition: "Fluid", color: "#0D9488", resolution: "1080p", storageRetentionDays: 7, rtspUrl: "rtsp://stream.citytrack.gov.in:554/live/c08" },
+      { id: "C-09", name: "C-09 Maninagar", department: "GSRTC (Transport)", cameraType: "Panoramic 360", vmsVendor: "Dahua DSS", status: "Online", coords: [22.9970, 72.6000], zone: "Maninagar", condition: "Fluid", color: "#0D9488", resolution: "1080p", storageRetentionDays: 15, rtspUrl: "rtsp://stream.citytrack.gov.in:554/live/c09" },
+      { id: "C-12", name: "C-12 Vastrapur Lake", department: "Ahmedabad Municipal Corp (AMC)", cameraType: "Fixed 1080p Dome", vmsVendor: "Milestone XProtect", status: "Online", coords: [23.0380, 72.5280], zone: "Vastrapur", condition: "Fluid", color: "#0D9488", resolution: "1080p", storageRetentionDays: 30, rtspUrl: "rtsp://stream.citytrack.gov.in:554/live/c12" },
+      { id: "C-18", name: "C-18 Prahladnagar Garden", department: "Ahmedabad Municipal Corp (AMC)", cameraType: "Panoramic 360", vmsVendor: "Milestone XProtect", status: "Online", coords: [23.0140, 72.5080], zone: "Prahladnagar", condition: "Fluid", color: "#0D9488", resolution: "1080p", storageRetentionDays: 30, rtspUrl: "rtsp://stream.citytrack.gov.in:554/live/c18" },
+      { id: "C-27", name: "C-27 Ellisbridge", department: "Gujarat Police (Home Dept)", cameraType: "Infrared Night-Vision", vmsVendor: "Hikvision iVMS", status: "Online", coords: [23.0220, 72.5710], zone: "Ellisbridge", condition: "Fluid", color: "#0D9488", resolution: "4K UHD", storageRetentionDays: 15, rtspUrl: "rtsp://stream.citytrack.gov.in:554/live/c27" },
+      { id: "C-33", name: "C-33 Kalupur Station", department: "GSRTC (Transport)", cameraType: "PTZ 4K ANPR", vmsVendor: "Dahua DSS", status: "Online", coords: [23.0270, 72.6010], zone: "Kalupur", condition: "Moderate", color: "#D97706", resolution: "4K UHD", storageRetentionDays: 15, rtspUrl: "rtsp://stream.citytrack.gov.in:554/live/c33" },
+      { id: "C-42", name: "C-42 Shahibaug Underpass", department: "Gujarat Police (Home Dept)", cameraType: "PTZ 4K ANPR", vmsVendor: "Hikvision iVMS", status: "Online", coords: [23.0600, 72.5900], zone: "Shahibaug", condition: "Congested", color: "#E11D48", resolution: "4K UHD", storageRetentionDays: 15, rtspUrl: "rtsp://stream.citytrack.gov.in:554/live/c42" },
     ];
 
     this.trackingHistory = [
@@ -142,39 +142,71 @@ class CityTrackStore {
     this.vehicleProfiles = {
       "GJ01AB1234": {
         plate: "GJ01AB1234",
-        model: "White Hyundai Creta",
+        model: "White Hyundai Creta (SX Petrol)",
         type: "car",
         firstSeen: "10 May, 08:15 AM",
         lastSeen: "10 May, 10:21 PM",
         isBlacklisted: true,
         blacklistReason: "Stolen Vehicle Alert #8492",
+        databaseSource: "eGujCop (Gujarat Police CCTNS FIR #2026/8492)",
+        vahanStatus: "STOLEN VEHICLE ALERT (VAHAN-4 REGISTRY)",
+        rtoAuthority: "GJ-01 Ahmedabad West RTO",
+        ownerName: "Ramesh Patel (Reported Stolen)",
+        chassisNumber: "MALC281CLNM09182",
+        engineNumber: "G4FLM8921820",
+        insuranceStatus: "Active • National Insurance",
+        pucStatus: "Valid until 18 Nov 2026",
       },
       "GJ05CD5678": {
         plate: "GJ05CD5678",
-        model: "Black Honda City",
+        model: "Black Honda City (V-CVT)",
         type: "car",
         firstSeen: "10 May, 07:30 AM",
         lastSeen: "10 May, 09:56 PM",
         isBlacklisted: false,
         blacklistReason: "",
+        databaseSource: "VAHAN-4 National Transport Register",
+        vahanStatus: "NORMAL / REGISTERED",
+        rtoAuthority: "GJ-05 Surat RTO",
+        ownerName: "Dipen Shah",
+        chassisNumber: "MAKGM2650EN10291",
+        engineNumber: "L15Z1928371",
+        insuranceStatus: "Active • HDFC ERGO",
+        pucStatus: "Valid until 22 Dec 2026",
       },
       "GJ03EF9012": {
         plate: "GJ03EF9012",
-        model: "Red Maruti Swift",
+        model: "Red Maruti Swift (ZXI+)",
         type: "car",
         firstSeen: "10 May, 09:00 AM",
         lastSeen: "10 May, 09:41 PM",
         isBlacklisted: false,
         blacklistReason: "",
+        databaseSource: "VAHAN-4 National Transport Register",
+        vahanStatus: "NORMAL / COMMUTER TRANSIT",
+        rtoAuthority: "GJ-03 Rajkot RTO",
+        ownerName: "Hitesh Mehta",
+        chassisNumber: "MBHZC53S1NM28192",
+        engineNumber: "K12MN782619",
+        insuranceStatus: "Active • ICICI Lombard",
+        pucStatus: "Valid until 14 Jan 2027",
       },
       "MH12DE3456": {
         plate: "MH12DE3456",
-        model: "Grey Toyota Fortuner",
+        model: "Grey Toyota Fortuner (4x4 AT)",
         type: "truck",
         firstSeen: "09 May, 11:00 PM",
         lastSeen: "10 May, 04:30 AM",
         isBlacklisted: true,
         blacklistReason: "Suspicious Multi-Zone Movement #1029",
+        databaseSource: "eGujCop Inter-State Checkpoint Alert",
+        vahanStatus: "INTER-STATE WATCHLIST (CRIME SURVEILLANCE)",
+        rtoAuthority: "MH-12 Pune RTO",
+        ownerName: "Commercial Logistics Corp",
+        chassisNumber: "MROKB8CD2001928",
+        engineNumber: "1GD8927162",
+        insuranceStatus: "Commercial Policy • New India Assurance",
+        pucStatus: "Valid until 05 Oct 2026",
       },
     };
 
@@ -481,14 +513,108 @@ class CityTrackStore {
   }
 
   getCameras() {
+    let online = 0;
+    let offline = 0;
+    for (const c of this.cameraDetails) {
+      if (c.status === 'Online') online++;
+      else offline++;
+    }
     return {
       cameraNames: this.cameras,
       details: this.cameraDetails,
       stats: {
-        total: 524,
-        online: 487,
-        offline: 37,
+        total: this.cameraDetails.length,
+        online: online,
+        offline: offline,
       },
+    };
+  }
+
+  onboardCamera(cameraData) {
+    const id = cameraData.id || `C-${String(this.cameraDetails.length + 1).padStart(2, '0')}`;
+    const newCam = {
+      id,
+      name: cameraData.name || `${id} ${cameraData.zone || 'Surveillance Node'}`,
+      department: cameraData.department || 'Gujarat Police (Home Dept)',
+      cameraType: cameraData.cameraType || 'Fixed 1080p Dome',
+      vmsVendor: cameraData.vmsVendor || 'Hikvision iVMS',
+      status: cameraData.status || 'Online',
+      coords: cameraData.coords && cameraData.coords.length === 2 ? cameraData.coords : [23.03 + (Math.random() - 0.5) * 0.06, 72.53 + (Math.random() - 0.5) * 0.06],
+      zone: cameraData.zone || 'Ahmedabad Grid',
+      condition: cameraData.condition || 'Fluid',
+      color: cameraData.color || '#0D9488',
+      resolution: cameraData.resolution || '4K UHD',
+      storageRetentionDays: Number(cameraData.storageRetentionDays) || 15,
+      rtspUrl: cameraData.rtspUrl || `rtsp://stream.citytrack.gov.in:554/live/${id.toLowerCase().replace(/[^a-z0-9]/g, '')}`,
+      onboardedAt: new Date().toISOString(),
+    };
+    this.cameraDetails.push(newCam);
+    if (!this.cameras.includes(newCam.name)) {
+      this.cameras.push(newCam.name);
+    }
+    return newCam;
+  }
+
+  bulkImportCameras(camerasList) {
+    const results = [];
+    for (const item of camerasList) {
+      const added = this.onboardCamera(item);
+      results.push(added);
+    }
+    return {
+      success: true,
+      importedCount: results.length,
+      totalCameras: this.cameraDetails.length,
+      cameras: results,
+    };
+  }
+
+  getGapAnalysis() {
+    const total = this.cameraDetails.length;
+    const departments = {};
+    const vendors = {};
+    const storageTiers = { '7_days': 0, '15_days': 0, '30_plus_days': 0 };
+
+    let online = 0;
+    let offline = 0;
+
+    for (const c of this.cameraDetails) {
+      const dept = c.department || 'Gujarat Police (Home Dept)';
+      departments[dept] = (departments[dept] || 0) + 1;
+
+      const vendor = c.vmsVendor || 'Hikvision iVMS';
+      vendors[vendor] = (vendors[vendor] || 0) + 1;
+
+      const days = c.storageRetentionDays || 15;
+      if (days <= 7) storageTiers['7_days']++;
+      else if (days <= 15) storageTiers['15_days']++;
+      else storageTiers['30_plus_days']++;
+
+      if (c.status === 'Online') online++;
+      else offline++;
+    }
+
+    const uncoveredGaps = [
+      { zone: "Eastern Bypass Industrial Sector 9", priority: "High", recommendedCameras: 8, reason: "Zero coverage on primary cargo route." },
+      { zone: "Naroda-Dahegam Toll Approach", priority: "High", recommendedCameras: 6, reason: "Inter-district transit checkpoint blind spot." },
+      { zone: "Sabarmati Riverfront Walkway Phase 2", priority: "Medium", recommendedCameras: 12, reason: "Public safety & crowd surge gap." },
+      { zone: "Sarkhej-Dholka State Highway Junction", priority: "High", recommendedCameras: 5, reason: "High-speed night transit blind corridor." }
+    ];
+
+    return {
+      totalCameras: total,
+      online,
+      offline,
+      uptimePct: Number(((online / total) * 100).toFixed(1)),
+      departmentDistribution: departments,
+      vendorDistribution: vendors,
+      storageTiers,
+      uncoveredGaps,
+      hardwareAudit: {
+        ageingHardwareCount: 42,
+        amcExpiringIn30Days: 19,
+        firmwareUpgradeNeeded: 28
+      }
     };
   }
 
