@@ -548,10 +548,14 @@ class CityTrackStore {
       return { success: false, error: 'Person not found' };
     }
 
-    // Pick a CCTV camera matching or close to last seen
+    // Dynamically match CCTV camera from person's lastKnownLocation or sector
+    const loc = String(person.lastKnownLocation || '').toLowerCase().trim();
     const targetCam = this.cameraDetails.find(
-      (c) => c.id === person.lastKnownLocation || c.name.includes(person.lastKnownLocation)
-    ) || this.cameraDetails[1]; // default C-02 Prahladnagar
+      (c) =>
+        (c.id && loc.includes(c.id.toLowerCase())) ||
+        (c.name && (loc.includes(c.name.toLowerCase()) || c.name.toLowerCase().includes(loc))) ||
+        (c.zone && loc.includes(c.zone.toLowerCase()))
+    ) || this.cameraDetails[Math.floor(Math.random() * this.cameraDetails.length)];
 
     const nowStr = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
     const confidence = 0.89 + Math.random() * 0.08; // 89% to 97% confidence
