@@ -419,6 +419,16 @@ export default function AmbulanceRoutePlannerView() {
               vipRoutes={activeVipList}
               startPoint={{ name: startName, coords: startCoords }}
               destPoint={{ name: destName, coords: destCoords }}
+              onSelectPlaceAsStart={(place) => {
+                setStartName(place.name);
+                setStartCoords(place.coords);
+                handleCalculateRoute(place.coords, destCoords);
+              }}
+              onSelectPlaceAsDest={(place) => {
+                setDestName(place.name);
+                setDestCoords(place.coords);
+                handleCalculateRoute(startCoords, place.coords);
+              }}
               center={startCoords}
               zoom={12}
             />
