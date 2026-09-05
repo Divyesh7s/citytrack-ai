@@ -88,21 +88,55 @@ class CityTrackStore {
       "C-07 Iscon Cross Road",
       "C-08 Naroda Road",
       "C-09 Maninagar",
+      "C-12 Vastrapur Lake",
+      "C-18 Prahladnagar Garden",
+      "C-27 Ellisbridge",
+      "C-33 Kalupur Station",
+      "C-42 Shahibaug Underpass",
     ];
 
     this.cameraDetails = [
-      { id: "C-01", name: "C-01 SG Highway", status: "Online", coords: [23.0450, 72.5200], condition: "Fluid", color: "#0D9488" },
-      { id: "C-02", name: "C-02 Prahladnagar", status: "Online", coords: [23.0120, 72.5100], condition: "Fluid", color: "#0D9488" },
-      { id: "C-06", name: "C-06 Vastrapur", status: "Online", coords: [23.0350, 72.5300], condition: "Moderate", color: "#D97706" },
-      { id: "C-42", name: "C-42 Shahibaug", status: "Online", coords: [23.0600, 72.5900], condition: "Congested", color: "#E11D48" },
+      { id: "C-01", name: "C-01 SG Highway", status: "Online", coords: [23.0450, 72.5200], zone: "SG Highway", condition: "Fluid", color: "#0D9488" },
+      { id: "C-02", name: "C-02 Prahladnagar", status: "Online", coords: [23.0120, 72.5100], zone: "Prahladnagar", condition: "Fluid", color: "#0D9488" },
+      { id: "C-03", name: "C-03 Shivranjani", status: "Online", coords: [23.0250, 72.5300], zone: "Shivranjani", condition: "Fluid", color: "#0D9488" },
+      { id: "C-04", name: "C-04 Satellite", status: "Online", coords: [23.0300, 72.5150], zone: "Satellite", condition: "Fluid", color: "#0D9488" },
+      { id: "C-05", name: "C-05 Bopal", status: "Online", coords: [23.0350, 72.4700], zone: "Bopal", condition: "Fluid", color: "#0D9488" },
+      { id: "C-06", name: "C-06 Vastrapur", status: "Online", coords: [23.0350, 72.5300], zone: "Vastrapur", condition: "Moderate", color: "#D97706" },
+      { id: "C-07", name: "C-07 Iscon Cross Road", status: "Online", coords: [23.0280, 72.5050], zone: "Iscon", condition: "Fluid", color: "#0D9488" },
+      { id: "C-08", name: "C-08 Naroda Road", status: "Online", coords: [23.0700, 72.6300], zone: "Naroda", condition: "Fluid", color: "#0D9488" },
+      { id: "C-09", name: "C-09 Maninagar", status: "Online", coords: [22.9970, 72.6000], zone: "Maninagar", condition: "Fluid", color: "#0D9488" },
+      { id: "C-12", name: "C-12 Vastrapur Lake", status: "Online", coords: [23.0380, 72.5280], zone: "Vastrapur", condition: "Fluid", color: "#0D9488" },
+      { id: "C-18", name: "C-18 Prahladnagar Garden", status: "Online", coords: [23.0140, 72.5080], zone: "Prahladnagar", condition: "Fluid", color: "#0D9488" },
+      { id: "C-27", name: "C-27 Ellisbridge", status: "Online", coords: [23.0220, 72.5710], zone: "Ellisbridge", condition: "Fluid", color: "#0D9488" },
+      { id: "C-33", name: "C-33 Kalupur Station", status: "Online", coords: [23.0270, 72.6010], zone: "Kalupur", condition: "Moderate", color: "#D97706" },
+      { id: "C-42", name: "C-42 Shahibaug Underpass", status: "Online", coords: [23.0600, 72.5900], zone: "Shahibaug", condition: "Congested", color: "#E11D48" },
     ];
 
     this.trackingHistory = [
-      { id: 1, plate: "GJ01AB1234", time: "10 May 08:15 AM", camera: "C-12", location: "Vastrapur", event: "Entry" },
-      { id: 2, plate: "GJ01AB1234", time: "10 May 08:42 AM", camera: "C-18", location: "Prahladnagar", event: "In Transit" },
-      { id: 3, plate: "GJ01AB1234", time: "10 May 09:17 AM", camera: "C-27", location: "Ellisbridge", event: "In Transit" },
-      { id: 4, plate: "GJ01AB1234", time: "10 May 09:56 AM", camera: "C-33", location: "Kalupur", event: "In Transit" },
-      { id: 5, plate: "GJ01AB1234", time: "10 May 10:21 PM", camera: "C-42", location: "Shahibaug", event: "Exit" },
+      // GJ01AB1234 - Route through Ahmedabad Central & West
+      { id: 1, plate: "GJ01AB1234", time: "10 May 08:15 AM", camera: "C-12", location: "Vastrapur Lake", event: "Entry", confidence: 0.96, vehicleType: "car" },
+      { id: 2, plate: "GJ01AB1234", time: "10 May 08:42 AM", camera: "C-18", location: "Prahladnagar Garden", event: "In Transit", confidence: 0.94, vehicleType: "car" },
+      { id: 3, plate: "GJ01AB1234", time: "10 May 09:17 AM", camera: "C-27", location: "Ellisbridge", event: "In Transit", confidence: 0.91, vehicleType: "car" },
+      { id: 4, plate: "GJ01AB1234", time: "10 May 09:56 AM", camera: "C-33", location: "Kalupur Station", event: "In Transit", confidence: 0.93, vehicleType: "car" },
+      { id: 5, plate: "GJ01AB1234", time: "10 May 10:21 PM", camera: "C-42", location: "Shahibaug Underpass", event: "Exit", confidence: 0.97, vehicleType: "car" },
+
+      // GJ05CD5678 - Route through South-West Arterial Roads
+      { id: 6, plate: "GJ05CD5678", time: "10 May 07:30 AM", camera: "C-05", location: "Bopal Junction", event: "Entry", confidence: 0.95, vehicleType: "car" },
+      { id: 7, plate: "GJ05CD5678", time: "10 May 08:10 AM", camera: "C-07", location: "Iscon Cross Road", event: "In Transit", confidence: 0.92, vehicleType: "car" },
+      { id: 8, plate: "GJ05CD5678", time: "10 May 08:45 AM", camera: "C-04", location: "Satellite Circle", event: "In Transit", confidence: 0.89, vehicleType: "car" },
+      { id: 9, plate: "GJ05CD5678", time: "10 May 09:15 AM", camera: "C-03", location: "Shivranjani Cross Road", event: "In Transit", confidence: 0.94, vehicleType: "car" },
+      { id: 10, plate: "GJ05CD5678", time: "10 May 09:56 PM", camera: "C-02", location: "Prahladnagar", event: "Exit", confidence: 0.96, vehicleType: "car" },
+
+      // GJ03EF9012 - Route through SG Highway & Vastrapur
+      { id: 11, plate: "GJ03EF9012", time: "10 May 09:00 AM", camera: "C-01", location: "SG Highway North", event: "Entry", confidence: 0.93, vehicleType: "car" },
+      { id: 12, plate: "GJ03EF9012", time: "10 May 09:20 AM", camera: "C-06", location: "Vastrapur AlphaOne", event: "In Transit", confidence: 0.91, vehicleType: "car" },
+      { id: 13, plate: "GJ03EF9012", time: "10 May 09:41 PM", camera: "C-07", location: "Iscon Cross Road", event: "Exit", confidence: 0.95, vehicleType: "car" },
+
+      // MH12DE3456 - Cross-City Cargo/Truck Path (Blacklisted)
+      { id: 14, plate: "MH12DE3456", time: "09 May 11:00 PM", camera: "C-08", location: "Naroda Industrial Highway", event: "Entry", confidence: 0.97, vehicleType: "truck" },
+      { id: 15, plate: "MH12DE3456", time: "10 May 01:15 AM", camera: "C-33", location: "Kalupur Station", event: "In Transit", confidence: 0.88, vehicleType: "truck" },
+      { id: 16, plate: "MH12DE3456", time: "10 May 02:40 AM", camera: "C-27", location: "Ellisbridge Riverfront", event: "In Transit", confidence: 0.91, vehicleType: "truck" },
+      { id: 17, plate: "MH12DE3456", time: "10 May 04:30 AM", camera: "C-09", location: "Maninagar Crossing", event: "Exit", confidence: 0.94, vehicleType: "truck" },
     ];
 
     this.vehicleProfiles = {
@@ -113,6 +147,7 @@ class CityTrackStore {
         firstSeen: "10 May, 08:15 AM",
         lastSeen: "10 May, 10:21 PM",
         isBlacklisted: true,
+        blacklistReason: "Stolen Vehicle Alert #8492",
       },
       "GJ05CD5678": {
         plate: "GJ05CD5678",
@@ -121,6 +156,7 @@ class CityTrackStore {
         firstSeen: "10 May, 07:30 AM",
         lastSeen: "10 May, 09:56 PM",
         isBlacklisted: false,
+        blacklistReason: "",
       },
       "GJ03EF9012": {
         plate: "GJ03EF9012",
@@ -129,6 +165,16 @@ class CityTrackStore {
         firstSeen: "10 May, 09:00 AM",
         lastSeen: "10 May, 09:41 PM",
         isBlacklisted: false,
+        blacklistReason: "",
+      },
+      "MH12DE3456": {
+        plate: "MH12DE3456",
+        model: "Grey Toyota Fortuner",
+        type: "truck",
+        firstSeen: "09 May, 11:00 PM",
+        lastSeen: "10 May, 04:30 AM",
+        isBlacklisted: true,
+        blacklistReason: "Suspicious Multi-Zone Movement #1029",
       },
     };
 
@@ -206,25 +252,138 @@ class CityTrackStore {
     };
   }
 
+  // Helper to find camera metadata by ID or name
+  findCamera(identifier) {
+    if (!identifier) return null;
+    const clean = identifier.trim();
+    return this.cameraDetails.find(
+      (c) => c.id.toLowerCase() === clean.toLowerCase() ||
+             c.name.toLowerCase().includes(clean.toLowerCase()) ||
+             clean.toLowerCase().includes(c.id.toLowerCase())
+    ) || null;
+  }
+
+  // Haversine distance between two [lat, lng] points in kilometers
+  calculateDistanceKm(coord1, coord2) {
+    if (!coord1 || !coord2) return 0;
+    const [lat1, lon1] = coord1;
+    const [lat2, lon2] = coord2;
+    const R = 6371; // Earth's radius in km
+    const dLat = ((lat2 - lat1) * Math.PI) / 180;
+    const dLon = ((lon2 - lon1) * Math.PI) / 180;
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos((lat1 * Math.PI) / 180) *
+        Math.cos((lat2 * Math.PI) / 180) *
+        Math.sin(dLon / 2) *
+        Math.sin(dLon / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return R * c;
+  }
+
   getTracking(plateQuery) {
     const query = (plateQuery || "GJ01AB1234").trim().toUpperCase();
-    const history = this.trackingHistory.filter(
-      (h) => !h.plate || h.plate.toUpperCase() === query
+    let history = this.trackingHistory.filter(
+      (h) => h.plate && h.plate.toUpperCase() === query
     );
+
+    // If no direct match, look for partial match or fallback to sample
+    if (!history.length) {
+      const partialMatch = this.trackingHistory.find(
+        (h) => h.plate && h.plate.toUpperCase().includes(query)
+      );
+      if (partialMatch) {
+        history = this.trackingHistory.filter((h) => h.plate === partialMatch.plate);
+      } else {
+        history = this.trackingHistory.filter((h) => h.plate === "GJ01AB1234");
+      }
+    }
+
+    // Sort chronologically by id/time
+    history.sort((a, b) => a.id - b.id);
+
+    // Enrich history with camera coordinates and details
+    let totalDist = 0;
+    const enrichedHistory = history.map((h, index) => {
+      const cam = this.findCamera(h.camera);
+      const coords = cam ? cam.coords : [23.0338 + index * 0.008, 72.5850 - index * 0.01];
+      if (index > 0) {
+        const prevCam = this.findCamera(history[index - 1].camera);
+        const prevCoords = prevCam ? prevCam.coords : [23.0338 + (index - 1) * 0.008, 72.5850 - (index - 1) * 0.01];
+        totalDist += this.calculateDistanceKm(prevCoords, coords);
+      }
+
+      return {
+        id: h.id,
+        step: index + 1,
+        time: h.time,
+        camera: h.camera,
+        cameraName: cam ? cam.name : h.camera,
+        location: h.location || (cam ? cam.zone : "Ahmedabad City"),
+        event: h.event || (index === 0 ? "Entry" : index === history.length - 1 ? "Exit" : "In Transit"),
+        confidence: h.confidence || 0.94,
+        vehicleType: h.vehicleType || "car",
+        coords: coords,
+      };
+    });
+
+    const routeCoordinates = enrichedHistory.map((h) => h.coords);
 
     const profile = this.vehicleProfiles[query] || {
       plate: query,
-      model: "Unknown Vehicle",
-      type: "car",
-      firstSeen: history.length ? history[0].time : "Just now",
-      lastSeen: history.length ? history[history.length - 1].time : "Just now",
+      model: "Registered Vehicle",
+      type: enrichedHistory[0]?.vehicleType || "car",
+      firstSeen: enrichedHistory.length ? enrichedHistory[0].time : "10 May, 08:15 AM",
+      lastSeen: enrichedHistory.length ? enrichedHistory[enrichedHistory.length - 1].time : "10 May, 10:21 PM",
       isBlacklisted: this.blacklist.has(query),
+      blacklistReason: this.blacklist.has(query) ? "Stolen Vehicle / Flagged by Law Enforcement" : "",
+    };
+
+    const routeMetrics = {
+      totalCheckpoints: enrichedHistory.length,
+      totalDistanceKm: Number(totalDist.toFixed(1)),
+      startLocation: enrichedHistory[0]?.location || "City Perimeter",
+      startCamera: enrichedHistory[0]?.cameraName || "C-01",
+      lastLocation: enrichedHistory[enrichedHistory.length - 1]?.location || "City Outskirts",
+      lastCamera: enrichedHistory[enrichedHistory.length - 1]?.cameraName || "C-42",
+      camerasVisited: Array.from(new Set(enrichedHistory.map((h) => h.camera))),
+      status: enrichedHistory[enrichedHistory.length - 1]?.event === "Exit" ? "Exited City Area" : "Active In City",
     };
 
     return {
       query,
       profile,
-      history: history.length ? history : this.trackingHistory,
+      history: enrichedHistory,
+      route: routeCoordinates,
+      routeMetrics,
+    };
+  }
+
+  scanCctvFootages(plateQuery) {
+    const query = (plateQuery || "GJ01AB1234").trim().toUpperCase();
+    const tracking = this.getTracking(query);
+    const camerasScanned = this.cameraDetails.map((c) => ({
+      cameraId: c.id,
+      name: c.name,
+      coords: c.coords,
+      status: c.status,
+      footageStatus: "Analyzed",
+      detected: tracking.history.some((h) => h.camera === c.id || h.camera.includes(c.id)),
+      timestamp: tracking.history.find((h) => h.camera === c.id || h.camera.includes(c.id))?.time || null,
+    }));
+
+    const detectionsFound = camerasScanned.filter((c) => c.detected);
+
+    return {
+      success: true,
+      query,
+      totalCamerasScanned: camerasScanned.length,
+      detectionsFoundCount: detectionsFound.length,
+      camerasScanned,
+      route: tracking.route,
+      routeMetrics: tracking.routeMetrics,
+      profile: tracking.profile,
+      history: tracking.history,
     };
   }
 

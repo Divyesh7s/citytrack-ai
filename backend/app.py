@@ -291,7 +291,113 @@ def detect_video(payload: VideoDetectionRequest):
     }
 
 
+class CCTVScanItem(BaseModel):
+    camera_id: str
+    video_path: str
+
+
+class CCTVPoolScanRequest(BaseModel):
+    plate: str
+    footages: list[CCTVScanItem] = []
+    frame_skip: int = 5
+    max_frames_per_camera: int = 40
+
+
+@app.post("/scan-cctv-pool")
+def scan_cctv_pool(payload: CCTVPoolScanRequest):
+    """
+    Scans multiple CCTV camera video footages for a specific target license plate.
+    Returns matching camera sightings chronologically.
+    """
+    target_plate = payload.plate.strip().upper().replace(" ", "").replace("-", "")
+    footages = payload.footages
+    frame_skip = max(1, payload.frame_skip)
+    max_frames = payload.max_frames_per_camera
+
+    results_by_camera = []
+    start_all = time.time()
+
+    for item in footages:
+        cam_id = item.camera_id
+        video_path = item.video_path
+
+        if not os.path.exists(video_path):
+            continue
+
+        cap = cv2.VideoCapture(video_path)
+        if not cap.isOpened():
+            continue
+
+        matched_sighting = None
+        fps = float(cap.get(cv2.CAP_PROP_FPS) or 25.0)
+        frame_idx = 0
+        processed_count = 0
+
+        try:
+            while True:
+                ret, frame = cap.read()
+                if not ret:
+                    break
+                frame_idx += 1
+                if frame_idx % frame_skip != 0:
+                    continue
+
+                processed_count += 1
+                frame_time_sec = frame_idx / fps if fps > 0 else 0
+                dets = pipeline.process_frame(frame, camera_id=cam_id)
+
+                for d in dets:
+                    detected_clean = (d.plate_text or "").strip().upper().replace(" ", "").replace("-", "")
+                    # Exact or close match
+                    if detected_clean and (detected_clean == target_plate or target_plate in detected_clean or detected_clean in target_plate):
+                        crop_b64 = None
+                        if d.plate_crop is not None and d.plate_crop.size > 0:
+                            try:
+                                _, encoded = cv2.imencode(".jpg", d.plate_crop)
+                                crop_b64 = f"data:image/jpeg;base64,{base64.b64encode(encoded).decode('utf-8')}"
+                            except Exception:
+                                pass
+
+                        matched_sighting = {
+                            "camera_id": cam_id,
+                            "plate_text": d.plate_text,
+                            "confidence": float(d.plate_confidence),
+                            "vehicle_type": d.vehicle_type,
+                            "timestamp_sec": round(frame_time_sec, 2),
+                            "plate_crop": crop_b64,
+                            "detected": True,
+                        }
+                        break
+
+                if matched_sighting is not None:
+                    break  # Early exit once vehicle is confirmed sighted on this camera
+
+                if max_frames and processed_count >= max_frames:
+                    break
+        finally:
+            cap.release()
+
+        if matched_sighting:
+            results_by_camera.append(matched_sighting)
+        else:
+            results_by_camera.append({
+                "camera_id": cam_id,
+                "detected": False,
+            })
+
+    total_time = round(time.time() - start_all, 2)
+    return {
+        "success": True,
+        "target_plate": target_plate,
+        "cameras_checked": len(footages),
+        "sightings_found": len([r for r in results_by_camera if r.get("detected")]),
+        "results": results_by_camera,
+        "scan_time_sec": total_time,
+    }
+
+
 if __name__ == "__main__":
     # Start on port 8000 (standard for the Python microservice)
     uvicorn.run(app, host="127.0.0.1", port=8000)
+
 

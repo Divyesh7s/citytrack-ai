@@ -156,6 +156,22 @@ export async function fetchTracking(query = 'GJ01AB1234') {
   }
 }
 
+export async function scanCctvFootages(plate = 'GJ01AB1234') {
+  try {
+    const res = await fetch(`${API_BASE}/tracking/scan-cctv`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ plate }),
+    });
+    if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+    const json = await res.json();
+    return json.data;
+  } catch (err) {
+    console.warn('CCTV scan network error, falling back to local tracking:', err);
+    return fetchTracking(plate);
+  }
+}
+
 export async function fetchAnalytics() {
   try {
     const res = await fetch(`${API_BASE}/analytics`, { headers: getAuthHeaders() });
