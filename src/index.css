@@ -850,6 +850,50 @@ body {
   box-shadow: 0 0 10px var(--cyber-cyan-glow);
 }
 
+.custom-input {
+  background: rgba(8, 15, 33, 0.85);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  padding: 8px 12px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  outline: none;
+  transition: all 0.2s ease;
+}
+
+.custom-input:focus {
+  border-color: var(--cyber-cyan);
+  box-shadow: 0 0 12px var(--cyber-cyan-glow);
+  background: rgba(13, 24, 51, 0.95);
+}
+
+.custom-input::placeholder {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.btn-secondary {
+  background: rgba(13, 24, 51, 0.7);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  padding: 8px 16px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  transition: all 0.2s ease;
+}
+
+.btn-secondary:hover {
+  border-color: var(--cyber-cyan);
+  color: #ffffff;
+  background: rgba(0, 240, 255, 0.1);
+}
+
 .btn-primary {
   background: linear-gradient(135deg, rgba(0, 240, 255, 0.2), rgba(0, 255, 102, 0.2));
   border: 1px solid var(--cyber-cyan);

@@ -98,6 +98,7 @@ export default function MissingPersonsView() {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('ALL'); // 'ALL' | 'SEARCHING' | 'LOCATED'
   const [searchQuery, setSearchQuery] = useState('');
+  const [isSearchFocused, setIsSearchFocused] = useState(false);
 
   // Enrollment Modal state
   const [showEnrollModal, setShowEnrollModal] = useState(false);
@@ -541,90 +542,229 @@ export default function MissingPersonsView() {
           justifyContent: 'space-between',
           alignItems: 'center',
           flexWrap: 'wrap',
-          gap: 12,
-          background: 'rgba(8, 15, 33, 0.6)',
-          padding: '12px 16px',
+          gap: 14,
+          background: 'rgba(8, 15, 33, 0.75)',
+          padding: '10px 16px',
           borderRadius: 6,
           border: '1px solid var(--border-subtle)',
+          boxShadow: '0 4px 20px rgba(0, 0, 0, 0.4)',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        {/* Left: Segmented Filter Control Bar */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 4,
+            background: 'rgba(3, 7, 18, 0.6)',
+            padding: '4px',
+            borderRadius: 6,
+            border: '1px solid var(--border-subtle)',
+          }}
+        >
           <button
+            type="button"
             onClick={() => {
               playCyberBeep(900, 'sine', 0.03);
               setFilter('ALL');
             }}
             className="cyber-mono"
             style={{
-              background: filter === 'ALL' ? 'rgba(0, 240, 255, 0.15)' : 'transparent',
+              background: filter === 'ALL' ? 'rgba(0, 240, 255, 0.18)' : 'transparent',
               border: filter === 'ALL' ? '1px solid var(--cyber-cyan)' : '1px solid transparent',
               color: filter === 'ALL' ? 'var(--cyber-cyan)' : 'var(--text-secondary)',
               padding: '6px 12px',
               borderRadius: 4,
               fontSize: '11px',
+              fontWeight: '700',
               cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              transition: 'all 0.15s ease',
             }}
           >
-            ALL CASES ({persons.length})
+            <Users size={13} />
+            ALL DOSSIERS ({persons.length})
           </button>
+
           <button
+            type="button"
             onClick={() => {
               playCyberBeep(900, 'sine', 0.03);
               setFilter('SEARCHING');
             }}
             className="cyber-mono"
             style={{
-              background: filter === 'SEARCHING' ? 'rgba(255, 0, 85, 0.15)' : 'transparent',
+              background: filter === 'SEARCHING' ? 'rgba(255, 0, 85, 0.18)' : 'transparent',
               border: filter === 'SEARCHING' ? '1px solid var(--cyber-pink)' : '1px solid transparent',
               color: filter === 'SEARCHING' ? 'var(--cyber-pink)' : 'var(--text-secondary)',
               padding: '6px 12px',
               borderRadius: 4,
               fontSize: '11px',
+              fontWeight: '700',
               cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              transition: 'all 0.15s ease',
             }}
           >
+            <Radio size={12} className={filter === 'SEARCHING' ? 'spin' : ''} />
             ACTIVE RADAR ({searchingCount})
           </button>
+
           <button
+            type="button"
             onClick={() => {
               playCyberBeep(900, 'sine', 0.03);
               setFilter('LOCATED');
             }}
             className="cyber-mono"
             style={{
-              background: filter === 'LOCATED' ? 'rgba(0, 255, 102, 0.15)' : 'transparent',
+              background: filter === 'LOCATED' ? 'rgba(0, 255, 102, 0.18)' : 'transparent',
               border: filter === 'LOCATED' ? '1px solid var(--cyber-green)' : '1px solid transparent',
               color: filter === 'LOCATED' ? 'var(--cyber-green)' : 'var(--text-secondary)',
               padding: '6px 12px',
               borderRadius: 4,
               fontSize: '11px',
+              fontWeight: '700',
               cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              transition: 'all 0.15s ease',
             }}
           >
-            LOCATED / CLOSED ({persons.length - searchingCount})
+            <CheckCircle2 size={13} />
+            LOCATED ({persons.length - searchingCount})
           </button>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: '260px' }}>
-          <div style={{ position: 'relative', width: '100%' }}>
-            <Search
-              size={14}
-              style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }}
-            />
-            <input
-              type="text"
-              placeholder="Filter by name, case ID, or node..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="custom-input"
+        {/* Right: High-Tech Cyber Search Bar Console */}
+        <div
+          style={{
+            position: 'relative',
+            display: 'flex',
+            alignItems: 'center',
+            background: isSearchFocused
+              ? 'rgba(6, 14, 35, 0.95)'
+              : searchQuery
+              ? 'rgba(4, 10, 26, 0.9)'
+              : 'rgba(3, 7, 18, 0.75)',
+            border: isSearchFocused
+              ? '1px solid var(--cyber-cyan)'
+              : searchQuery
+              ? '1px solid rgba(0, 240, 255, 0.45)'
+              : '1px solid var(--border-color)',
+            boxShadow: isSearchFocused
+              ? '0 0 16px rgba(0, 240, 255, 0.3), inset 0 0 8px rgba(0, 240, 255, 0.1)'
+              : 'none',
+            borderRadius: 6,
+            padding: '0 10px 0 12px',
+            height: '38px',
+            minWidth: '340px',
+            flex: '1',
+            maxWidth: '420px',
+            transition: 'all 0.2s ease',
+          }}
+        >
+          {/* Cyber Search Icon */}
+          <Search
+            size={15}
+            style={{
+              color: isSearchFocused || searchQuery ? 'var(--cyber-cyan)' : 'var(--text-muted)',
+              flexShrink: 0,
+              transition: 'color 0.2s ease',
+              marginRight: 8,
+            }}
+          />
+
+          {/* Search Input Field */}
+          <input
+            type="text"
+            placeholder="FILTER BY NAME, CASE ID, CAMERA..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            onFocus={() => setIsSearchFocused(true)}
+            onBlur={() => setIsSearchFocused(false)}
+            className="cyber-mono"
+            style={{
+              width: '100%',
+              background: 'transparent',
+              border: 'none',
+              outline: 'none',
+              color: '#ffffff',
+              fontSize: '11px',
+              fontWeight: '600',
+              letterSpacing: '0.5px',
+              padding: 0,
+            }}
+          />
+
+          {/* Right Action: Match Count Badge & Clear Button */}
+          {searchQuery ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+              <span
+                className="cyber-mono"
+                style={{
+                  background: filteredPersons.length > 0 ? 'rgba(0, 240, 255, 0.15)' : 'rgba(255, 0, 85, 0.15)',
+                  color: filteredPersons.length > 0 ? 'var(--cyber-cyan)' : 'var(--cyber-pink)',
+                  border: filteredPersons.length > 0 ? '1px solid rgba(0, 240, 255, 0.3)' : '1px solid rgba(255, 0, 85, 0.3)',
+                  fontSize: '9px',
+                  fontWeight: '800',
+                  padding: '2px 6px',
+                  borderRadius: 3,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {filteredPersons.length} {filteredPersons.length === 1 ? 'MATCH' : 'MATCHES'}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  playCyberBeep(750, 'sine', 0.03);
+                  setSearchQuery('');
+                }}
+                style={{
+                  background: 'rgba(255, 0, 85, 0.15)',
+                  border: '1px solid rgba(255, 0, 85, 0.4)',
+                  color: 'var(--cyber-pink)',
+                  width: '18px',
+                  height: '18px',
+                  borderRadius: '50%',
+                  cursor: 'pointer',
+                  fontSize: '10px',
+                  fontWeight: '800',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  padding: 0,
+                  transition: 'all 0.15s ease',
+                }}
+                title="Clear Search"
+              >
+                ✕
+              </button>
+            </div>
+          ) : (
+            <span
+              className="cyber-mono"
               style={{
-                width: '100%',
-                paddingLeft: 32,
-                fontSize: '11px',
-                background: 'rgba(3, 7, 18, 0.7)',
+                background: 'rgba(13, 24, 51, 0.6)',
+                color: 'var(--text-muted)',
+                fontSize: '9px',
+                fontWeight: '700',
+                padding: '2px 6px',
+                borderRadius: 3,
+                border: '1px solid var(--border-subtle)',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
               }}
-            />
-          </div>
+            >
+              RADAR
+            </span>
+          )}
         </div>
       </div>
 
@@ -642,15 +782,37 @@ export default function MissingPersonsView() {
             background: 'rgba(8, 15, 33, 0.5)',
             borderRadius: 8,
             border: '1px dashed var(--border-subtle)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: 10,
           }}
         >
-          <Users size={40} style={{ color: 'var(--text-muted)', marginBottom: 12 }} />
-          <div className="cyber-mono" style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
-            NO TARGET DOSSIERS MATCH CURRENT FILTER
+          <Users size={40} style={{ color: 'var(--text-muted)' }} />
+          <div className="cyber-mono" style={{ fontSize: '13px', color: 'var(--text-secondary)', fontWeight: '700' }}>
+            {searchQuery
+              ? `NO TARGET DOSSIERS MATCHING "${searchQuery.toUpperCase()}"`
+              : 'NO TARGET DOSSIERS MATCH CURRENT FILTER'}
           </div>
-          <p className="cyber-mono" style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: 4 }}>
-            Enroll a new missing person photo to begin automated city CCTV radar surveillance.
+          <p className="cyber-mono" style={{ fontSize: '11px', color: 'var(--text-muted)', margin: 0, maxWidth: '460px' }}>
+            {searchQuery
+              ? 'Try modifying your search keywords (e.g. search by first name, case ID like MP-4921, or camera sector).'
+              : 'Enroll a new missing person photo to begin automated city CCTV radar surveillance.'}
           </p>
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => {
+                playCyberBeep(800, 'sine', 0.04);
+                setSearchQuery('');
+                setFilter('ALL');
+              }}
+              className="btn-secondary"
+              style={{ fontSize: '11px', marginTop: 6 }}
+            >
+              RESET SEARCH FILTERS
+            </button>
+          )}
         </div>
       ) : (
         <div
