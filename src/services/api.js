@@ -253,6 +253,22 @@ export async function fetchTracking(query = 'GJ01AB1234') {
   }
 }
 
+export async function scanCctvFootages(plate = 'GJ01AB1234') {
+  try {
+    const res = await fetch(`${API_BASE}/tracking/scan-cctv`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ plate }),
+    });
+    if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+    const json = await res.json();
+    return json.data;
+  } catch (err) {
+    console.warn('CCTV scan network error, falling back to local tracking:', err);
+    return fetchTracking(plate);
+  }
+}
+
 export async function fetchAnalytics() {
   try {
     const res = await fetch(`${API_BASE}/analytics`, { headers: getAuthHeaders() });
@@ -282,3 +298,85 @@ export async function processFrame(imageFile, cameraId = 'C-01') {
 
   return res.json();
 }
+
+export async function processVideo(videoFile, cameraId = 'C-01', frameSkip = 5, maxFrames = 60) {
+  const formData = new FormData();
+  formData.append('video', videoFile);
+  formData.append('camera_id', cameraId);
+  formData.append('frame_skip', String(frameSkip));
+  formData.append('max_frames', String(maxFrames));
+
+  const res = await fetch(`${API_BASE}/process-video`, {
+    method: 'POST',
+    body: formData,
+  });
+
+  if (!res.ok) {
+    const err = await res.json();
+    throw new Error(err.error || 'Video processing failed');
+  }
+
+  return res.json();
+}
+
+// ----------------------------------------------------
+// Missing Persons & Facial Recognition API
+// ----------------------------------------------------
+export async function fetchMissingPersons() {
+  try {
+    const res = await fetch(`${API_BASE}/missing-persons`, { headers: getAuthHeaders() });
+    if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+    const json = await res.json();
+    return json.data;
+  } catch (err) {
+    console.warn('Error fetching missing persons, returning fallback:', err);
+    return [];
+  }
+}
+
+export async function createMissingPerson(formData) {
+  const res = await fetch(`${API_BASE}/missing-persons`, {
+    method: 'POST',
+    body: formData,
+  });
+
+  if (!res.ok) {
+    const err = await res.json();
+    throw new Error(err.error || 'Failed to register missing person');
+  }
+
+  return res.json();
+}
+
+export async function updateMissingPersonStatus(id, status = 'LOCATED') {
+  const res = await fetch(`${API_BASE}/missing-persons/${id}/status`, {
+    method: 'PUT',
+    headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status }),
+  });
+
+  if (!res.ok) {
+    const err = await res.json();
+    throw new Error(err.error || 'Failed to update status');
+  }
+
+  return res.json();
+}
+
+export async function scanCctvForMissingPerson(personId) {
+  const res = await fetch(`${API_BASE}/missing-persons/scan-cctv`, {
+    method: 'POST',
+    headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ personId }),
+  });
+
+  if (!res.ok) {
+    const err = await res.json();
+    throw new Error(err.error || 'CCTV scan failed');
+  }
+
+  const json = await res.json();
+  return json.data;
+}
+
+

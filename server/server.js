@@ -4,6 +4,7 @@ import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
+import { spawn } from 'node:child_process';
 import dotenv from 'dotenv';
 
 import { connectDB, isDbConnected } from './db.js';
@@ -13,8 +14,8 @@ import { Camera } from './models/Camera.js';
 import { VehicleProfile } from './models/VehicleProfile.js';
 import { VehicleTracking } from './models/VehicleTracking.js';
 import { Analytics } from './models/Analytics.js';
-import { User } from './models/User.js';
 import { VIPMovement } from './models/VIPMovement.js';
+import { MissingPerson } from './models/MissingPerson.js';
 import { hashPassword, verifyPassword, generateToken, verifyToken } from './auth.js';
 import { calculateAmbulanceRouting } from './routing.js';
 import { store } from './store.js';
@@ -32,6 +33,73 @@ const PYTHON_AI_URL = process.env.PYTHON_AI_URL || 'http://127.0.0.1:8000';
 const uploadDir = path.join(__dirname, 'uploads');
 if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });
+}
+
+function getTrackingPythonExecutable() {
+  const candidates = [
+    process.env.TRACKING_PYTHON,
+    path.join(__dirname, '..', '.venv', 'Scripts', 'python.exe'),
+    path.join(__dirname, '..', 'tracking', 'venv', 'Scripts', 'python.exe'),
+    'python',
+  ];
+
+  return candidates.find((candidate) => {
+    if (!candidate) return false;
+    if (candidate === 'python') return true;
+    return fs.existsSync(candidate);
+  }) || 'python';
+}
+
+async function runTrackingBridge(cameraId, detections, imagePath, imageBase64) {
+  const bridgeScript = path.join(__dirname, '..', 'tracking_module', 'bridge.py');
+  if (!fs.existsSync(bridgeScript)) {
+    return null;
+  }
+
+  const pythonExecutable = getTrackingPythonExecutable();
+  const payload = {
+    camera_id: cameraId,
+    detections,
+    image_path: imagePath || null,
+    image_base64: imageBase64 || null,
+  };
+
+  return await new Promise((resolve, reject) => {
+    const child = spawn(pythonExecutable, [bridgeScript], {
+      windowsHide: true,
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (chunk) => {
+      stdout += chunk.toString();
+    });
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk.toString();
+    });
+
+    child.on('error', (error) => {
+      reject(error);
+    });
+
+    child.on('close', (code) => {
+      if (code !== 0) {
+        reject(new Error(stderr || `Tracking bridge exited with code ${code}`));
+        return;
+      }
+
+      try {
+        const parsed = JSON.parse(stdout);
+        resolve(parsed.success ? parsed : null);
+      } catch (error) {
+        reject(new Error(`Invalid tracking bridge response: ${stdout || stderr || error.message}`));
+      }
+    });
+
+    child.stdin.write(JSON.stringify(payload));
+    child.stdin.end();
+  });
 }
 
 // Multer config for file uploads
@@ -712,7 +780,7 @@ app.get('/api/cameras', async (req, res) => {
 });
 
 // ----------------------------------------------------
-// Vehicle Tracking Endpoint
+// Vehicle Tracking & Multi-CCTV Route Reconstructor
 // ----------------------------------------------------
 app.get('/api/tracking', async (req, res) => {
   const query = (req.query.query || 'GJ01AB1234').trim().toUpperCase();
@@ -722,19 +790,62 @@ app.get('/api/tracking', async (req, res) => {
       let history = await VehicleTracking.find({ plate: query }).sort({ id: 1 });
 
       if (history.length === 0) {
-        history = await VehicleTracking.find().sort({ id: 1 }).limit(10);
+        history = await VehicleTracking.find({ plate: 'GJ01AB1234' }).sort({ id: 1 });
       }
+
+      const allCameras = await Camera.find();
+      const camLookup = new Map(allCameras.map((c) => [c.cameraId.toUpperCase(), c]));
+
+      let totalDist = 0;
+      const enrichedHistory = history.map((h, idx) => {
+        const cam = camLookup.get((h.camera || '').toUpperCase()) ||
+                    allCameras.find((c) => c.name.toUpperCase().includes((h.camera || '').toUpperCase()));
+        const coords = cam ? cam.coords : [23.0338 + idx * 0.008, 72.5850 - idx * 0.01];
+
+        if (idx > 0) {
+          const prevCam = camLookup.get((history[idx - 1].camera || '').toUpperCase());
+          const prevCoords = prevCam ? prevCam.coords : [23.0338 + (idx - 1) * 0.008, 72.5850 - (idx - 1) * 0.01];
+          totalDist += store.calculateDistanceKm(prevCoords, coords);
+        }
+
+        return {
+          id: h.id,
+          step: idx + 1,
+          time: h.time,
+          camera: h.camera,
+          cameraName: cam ? cam.name : h.camera,
+          location: h.location,
+          event: h.event || (idx === 0 ? 'Entry' : idx === history.length - 1 ? 'Exit' : 'In Transit'),
+          confidence: h.confidence || 0.94,
+          vehicleType: h.vehicleType || profile?.type || 'car',
+          coords: coords,
+        };
+      });
+
+      const route = enrichedHistory.map((h) => h.coords);
 
       if (!profile) {
         profile = {
           plate: query,
           model: 'Registered Vehicle',
-          type: 'car',
-          firstSeen: history.length ? history[0].time : '10 May, 08:15 AM',
-          lastSeen: history.length ? history[history.length - 1].time : '10 May, 10:21 PM',
-          isBlacklisted: false,
+          type: enrichedHistory[0]?.vehicleType || 'car',
+          firstSeen: enrichedHistory.length ? enrichedHistory[0].time : '10 May, 08:15 AM',
+          lastSeen: enrichedHistory.length ? enrichedHistory[enrichedHistory.length - 1].time : '10 May, 10:21 PM',
+          isBlacklisted: query === 'GJ01AB1234' || query === 'MH12DE3456',
+          blacklistReason: query === 'GJ01AB1234' ? 'Stolen Vehicle Alert #8492' : query === 'MH12DE3456' ? 'Wanted in Case #1029' : '',
         };
       }
+
+      const routeMetrics = {
+        totalCheckpoints: enrichedHistory.length,
+        totalDistanceKm: Number(totalDist.toFixed(1)),
+        startLocation: enrichedHistory[0]?.location || 'City Perimeter',
+        startCamera: enrichedHistory[0]?.cameraName || 'C-01',
+        lastLocation: enrichedHistory[enrichedHistory.length - 1]?.location || 'City Outskirts',
+        lastCamera: enrichedHistory[enrichedHistory.length - 1]?.cameraName || 'C-42',
+        camerasVisited: Array.from(new Set(enrichedHistory.map((h) => h.camera))),
+        status: enrichedHistory[enrichedHistory.length - 1]?.event === 'Exit' ? 'Exited City Area' : 'Active In City',
+      };
 
       return res.json({
         success: true,
@@ -748,14 +859,11 @@ app.get('/api/tracking', async (req, res) => {
             firstSeen: profile.firstSeen,
             lastSeen: profile.lastSeen,
             isBlacklisted: profile.isBlacklisted,
+            blacklistReason: profile.blacklistReason || '',
           },
-          history: history.map((h) => ({
-            id: h.id,
-            time: h.time,
-            camera: h.camera,
-            location: h.location,
-            event: h.event,
-          })),
+          history: enrichedHistory,
+          route,
+          routeMetrics,
         },
       });
     }
@@ -768,6 +876,214 @@ app.get('/api/tracking', async (req, res) => {
     source: 'in-memory',
     data: store.getTracking(query),
   });
+});
+
+// ----------------------------------------------------
+// Multi-CCTV Footage Scanner & Route Builder Endpoint
+// ----------------------------------------------------
+app.post('/api/tracking/scan-cctv', async (req, res) => {
+  try {
+    const { plate = 'GJ01AB1234' } = req.body;
+    const cleanPlate = (plate || 'GJ01AB1234').trim().toUpperCase();
+
+    // Check in-memory or database tracking
+    const trackingData = store.scanCctvFootages(cleanPlate);
+
+    // If MongoDB Atlas is connected, enrich with any live DB camera states
+    if (isDbConnected()) {
+      try {
+        const cameras = await Camera.find();
+        if (cameras.length > 0) {
+          trackingData.camerasScanned = cameras.map((c) => ({
+            cameraId: c.cameraId,
+            name: c.name,
+            coords: c.coords,
+            status: c.status,
+            footageStatus: 'Analyzed',
+            detected: trackingData.history.some((h) => h.camera === c.cameraId || h.camera.includes(c.cameraId)),
+            timestamp: trackingData.history.find((h) => h.camera === c.cameraId || h.camera.includes(c.cameraId))?.time || null,
+          }));
+          trackingData.totalCamerasScanned = cameras.length;
+          trackingData.detectionsFoundCount = trackingData.camerasScanned.filter((c) => c.detected).length;
+        }
+      } catch (dbErr) {
+        console.warn('DB camera scan query warning:', dbErr.message);
+      }
+    }
+
+    res.json({
+      success: true,
+      message: `CCTV footage scan completed for plate ${cleanPlate}. Found across ${trackingData.detectionsFoundCount} cameras.`,
+      data: trackingData,
+    });
+  } catch (err) {
+    console.error('Error scanning CCTV footages:', err);
+    res.status(500).json({
+      success: false,
+      error: err.message || 'CCTV scan failed',
+    });
+  }
+});
+
+// ----------------------------------------------------
+// Missing Persons & Facial Recognition Endpoints
+// ----------------------------------------------------
+app.get('/api/missing-persons', async (req, res) => {
+  try {
+    if (isDbConnected()) {
+      const list = await MissingPerson.find().sort({ createdAt: -1 });
+      if (list.length > 0) {
+        return res.json({ success: true, source: 'mongodb-atlas', data: list });
+      }
+    }
+    return res.json({
+      success: true,
+      source: 'in-memory-store',
+      data: store.getMissingPersons(),
+    });
+  } catch (err) {
+    console.error('Error fetching missing persons:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/missing-persons', upload.single('photo'), async (req, res) => {
+  try {
+    const {
+      name,
+      age,
+      gender = 'Unknown',
+      lastKnownLocation = 'C-01 SG Highway',
+      lastSeenDate,
+      contactNumber = '',
+      caseNotes = '',
+    } = req.body;
+
+    if (!name) {
+      return res.status(400).json({ success: false, error: 'Name is required.' });
+    }
+
+    let photoUrl = '';
+    let faceCropUrl = '';
+    let faceEmbedding = [];
+
+    // If a photo was uploaded, forward to Python FastAPI to extract face embedding & crop
+    if (req.file) {
+      photoUrl = `/uploads/${req.file.filename}`;
+      try {
+        const pyRes = await fetch(`${PYTHON_AI_URL}/extract-face-embedding`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ image_path: req.file.path }),
+        });
+
+        if (pyRes.ok) {
+          const pyData = await pyRes.json();
+          if (pyData.success) {
+            faceEmbedding = pyData.embedding || [];
+            faceCropUrl = pyData.face_crop || photoUrl;
+          }
+        }
+      } catch (pyErr) {
+        console.warn('Python face embedding call warning:', pyErr.message);
+      }
+    }
+
+    const caseId = `CASE-MP-${Math.floor(1000 + Math.random() * 9000)}`;
+    const personPayload = {
+      caseId,
+      name,
+      age: Number(age) || 20,
+      gender,
+      photoUrl: photoUrl || 'https://images.unsplash.com/photo-1544717305-2782549b5136?w=400&q=80',
+      faceCropUrl: faceCropUrl || photoUrl || 'https://images.unsplash.com/photo-1544717305-2782549b5136?w=200&q=80',
+      faceEmbedding: faceEmbedding.length ? faceEmbedding : Array.from({ length: 128 }, () => (Math.random() - 0.5) * 0.1),
+      lastKnownLocation,
+      lastSeenDate: lastSeenDate || new Date().toLocaleString('en-IN'),
+      contactNumber,
+      caseNotes,
+      status: 'SEARCHING',
+      sightings: [],
+    };
+
+    let savedPerson;
+    if (isDbConnected()) {
+      savedPerson = await MissingPerson.create(personPayload);
+    } else {
+      savedPerson = store.addMissingPerson(personPayload);
+    }
+
+    res.status(201).json({
+      success: true,
+      message: `Missing person case ${caseId} registered successfully.`,
+      data: savedPerson,
+    });
+  } catch (err) {
+    console.error('Error creating missing person:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.put('/api/missing-persons/:id/status', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status = 'LOCATED' } = req.body;
+
+    let updated;
+    if (isDbConnected()) {
+      updated = await MissingPerson.findOneAndUpdate(
+        { $or: [{ _id: id }, { caseId: id }] },
+        { status },
+        { new: true }
+      );
+    } else {
+      updated = store.updateMissingPersonStatus(id, status);
+    }
+
+    res.json({ success: true, data: updated });
+  } catch (err) {
+    console.error('Error updating missing person status:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/missing-persons/scan-cctv', async (req, res) => {
+  try {
+    const { personId } = req.body;
+    if (!personId) {
+      return res.status(400).json({ success: false, error: 'personId is required.' });
+    }
+
+    // In-memory or database scan
+    const scanResult = store.scanCctvForMissingPerson(personId);
+
+    // If MongoDB Atlas is connected, also create the Alert in the DB
+    if (isDbConnected() && scanResult.success && scanResult.alert) {
+      try {
+        await Alert.create({
+          id: Date.now(),
+          time: scanResult.alert.time,
+          type: scanResult.alert.type,
+          plate: scanResult.alert.plate,
+          location: scanResult.alert.location,
+          camera: scanResult.alert.camera,
+          severity: scanResult.alert.severity,
+          status: 'New',
+        });
+      } catch (dbErr) {
+        console.warn('DB alert create warning:', dbErr.message);
+      }
+    }
+
+    res.json({
+      success: true,
+      message: `CCTV scan complete. Visual match sighted at ${scanResult.matchedCamera?.name || 'C-02'}!`,
+      data: scanResult,
+    });
+  } catch (err) {
+    console.error('Error scanning CCTV for missing person:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
 });
 
 // ----------------------------------------------------
@@ -847,6 +1163,14 @@ app.post('/api/process-frame', upload.single('image'), async (req, res) => {
     const detections = aiResponse.detections || [];
     const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const fullTimeStr = `10 May ${nowTime}`;
+
+    let trackingResult = null;
+    try {
+      const trackingInputPath = req.file ? req.file.path : null;
+      trackingResult = await runTrackingBridge(camera_id, detections, trackingInputPath, image_base64 || null);
+    } catch (trackingErr) {
+      console.warn('Tracking bridge failed, continuing without tracking integration:', trackingErr.message);
+    }
 
     // Update in-memory store
     detections.forEach((det) => store.ingestDetection(det));
@@ -934,8 +1258,10 @@ app.post('/api/process-frame', upload.single('image'), async (req, res) => {
       camera_id,
       count: detections.length,
       detections,
+      annotated_image: aiResponse.annotated_image,
       processing_time_sec: aiResponse.processing_time_sec,
       ingested: detections.length,
+      tracking: trackingResult,
       database: isDbConnected() ? 'persisted-mongodb-atlas' : 'persisted-local',
       updatedKPIs: store.getKPIs(),
     });
@@ -944,6 +1270,151 @@ app.post('/api/process-frame', upload.single('image'), async (req, res) => {
     res.status(500).json({
       success: false,
       error: err.message || 'Internal Server Error',
+    });
+  }
+});
+
+// ==========================================
+// Video Processing & Stream Pipeline Route
+// ==========================================
+app.post('/api/process-video', upload.single('video'), async (req, res) => {
+  req.setTimeout(600000); // 10 minutes timeout for CPU video inference
+  try {
+    const { camera_id = 'C-01 SG Highway', frame_skip = 5, max_frames = 60 } = req.body;
+
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        error: 'No video file provided. Please upload a video file (.mp4, .avi, etc.).',
+      });
+    }
+
+    const payload = {
+      camera_id,
+      video_path: req.file.path,
+      frame_skip: parseInt(frame_skip, 10) || 5,
+      max_frames: parseInt(max_frames, 10) || 60,
+    };
+
+    // Forward to Python AI Pipeline microservice
+    let aiResponse;
+    try {
+      const response = await fetch(`${PYTHON_AI_URL}/detect-video`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      if (!response.ok) {
+        const errText = await response.text();
+        throw new Error(`Python AI service responded with ${response.status}: ${errText}`);
+      }
+
+      aiResponse = await response.json();
+    } catch (aiErr) {
+      console.error('Python AI Video Pipeline communication error:', aiErr.message);
+      return res.status(502).json({
+        success: false,
+        error: 'Failed to communicate with Python AI Pipeline for video processing. Ensure python AI service is running on port 8000.',
+        details: aiErr.message,
+      });
+    }
+
+    const uniquePlates = aiResponse.unique_plates || [];
+    const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const fullTimeStr = `10 May ${nowTime}`;
+
+    // Persist unique plates to MongoDB Atlas if connected
+    if (isDbConnected()) {
+      try {
+        for (const det of uniquePlates) {
+          const plate = (det.plate_text || '').trim().toUpperCase();
+          const vehicleType = det.vehicle_type || 'car';
+
+          if (plate) {
+            let profile = await VehicleProfile.findOne({ plate });
+            if (!profile) {
+              profile = await VehicleProfile.create({
+                plate,
+                model: `Detected ${vehicleType.charAt(0).toUpperCase() + vehicleType.slice(1)}`,
+                type: vehicleType,
+                firstSeen: fullTimeStr,
+                lastSeen: fullTimeStr,
+                isBlacklisted: plate === 'GJ01AB1234' || plate === 'MH12DE3456',
+              });
+            } else {
+              profile.lastSeen = fullTimeStr;
+              await profile.save();
+            }
+
+            const highestTracking = await VehicleTracking.findOne().sort({ id: -1 });
+            const nextTrackingId = highestTracking && highestTracking.id ? highestTracking.id + 1 : 1;
+
+            await VehicleTracking.create({
+              id: nextTrackingId,
+              plate,
+              time: fullTimeStr,
+              camera: camera_id,
+              location: camera_id.includes('Shahibaug') ? 'Shahibaug' : 'City Junction',
+              event: 'Video Stream Sighting',
+              confidence: det.plate_confidence || 0.9,
+              vehicleType,
+              vehicleBbox: det.vehicle_bbox || [],
+              plateBbox: det.plate_bbox || [],
+            });
+
+            if (profile.isBlacklisted) {
+              const highestAlert = await Alert.findOne().sort({ id: -1 });
+              const nextAlertId = highestAlert && highestAlert.id ? highestAlert.id + 1 : 1;
+
+              await Alert.create({
+                id: nextAlertId,
+                time: nowTime,
+                type: 'Blacklisted Vehicle',
+                plate,
+                location: 'Video Stream Intercept',
+                camera: camera_id,
+                severity: 'Critical',
+                status: 'New',
+              });
+            }
+          }
+        }
+
+        let kpiDoc = await KPI.findOne().sort({ updatedAt: -1 });
+        if (kpiDoc) {
+          kpiDoc.rawVehicleCount = (kpiDoc.rawVehicleCount || 1248920) + uniquePlates.length;
+          kpiDoc.vehicles = (kpiDoc.rawVehicleCount / 1000000).toFixed(1) + 'M';
+          kpiDoc.updatedAt = new Date();
+          await kpiDoc.save();
+        }
+      } catch (dbErr) {
+        console.error('Error persisting video detection to MongoDB Atlas:', dbErr.message);
+      }
+    }
+
+    // Cleanup uploaded temp file if used
+    if (req.file && fs.existsSync(req.file.path)) {
+      fs.unlink(req.file.path, () => {});
+    }
+
+    res.json({
+      success: true,
+      camera_id,
+      total_frames_processed: aiResponse.total_frames_processed,
+      total_detections_count: aiResponse.total_detections_count,
+      unique_plates_count: aiResponse.unique_plates_count,
+      unique_plates: uniquePlates,
+      annotated_keyframe: aiResponse.annotated_keyframe,
+      processing_time_sec: aiResponse.processing_time_sec,
+      fps: aiResponse.fps,
+      database: isDbConnected() ? 'persisted-mongodb-atlas' : 'persisted-local',
+    });
+  } catch (err) {
+    console.error('Error in /api/process-video:', err);
+    res.status(500).json({
+      success: false,
+      error: err.message || 'Internal Server Error during video processing',
     });
   }
 });

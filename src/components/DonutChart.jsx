@@ -4,14 +4,20 @@ import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js';
 
 ChartJS.register(ArcElement, Tooltip, Legend);
 
-export default function DonutChart() {
+export default function DonutChart({ distribution }) {
+  const labels = distribution?.labels?.length
+    ? distribution.labels
+    : ['Cars', 'Bikes', 'Trucks', 'Buses'];
+  const values = distribution?.percentages?.length
+    ? distribution.percentages
+    : [62, 25, 8, 5];
   const chartData = {
-    labels: ['Cars', 'Bikes', 'Trucks', 'Buses'],
+    labels,
     datasets: [{
-      data: [62, 25, 8, 5],
-      backgroundColor: ['#0D9488', '#0284C7', '#D97706', '#4F46E5'],
+      data: values,
+      backgroundColor: ['#00ff66', '#00f0ff', '#ffb700', '#9d4edd'],
       borderWidth: 2,
-      borderColor: '#FFFFFF',
+      borderColor: '#050a18',
       cutout: '72%'
     }]
   };

@@ -118,7 +118,11 @@ export async function seedDatabaseIfEmpty() {
         { cameraId: "C-07", name: "C-07 Iscon Cross Road", status: "Online", coords: [23.0280, 72.5050], condition: "Fluid", color: "#0D9488" },
         { cameraId: "C-08", name: "C-08 Naroda Road", status: "Online", coords: [23.0700, 72.6300], condition: "Fluid", color: "#0D9488" },
         { cameraId: "C-09", name: "C-09 Maninagar", status: "Online", coords: [22.9970, 72.6000], condition: "Fluid", color: "#0D9488" },
-        { cameraId: "C-42", name: "C-42 Shahibaug", status: "Online", coords: [23.0600, 72.5900], condition: "Congested", color: "#E11D48" },
+        { cameraId: "C-12", name: "C-12 Vastrapur Lake", status: "Online", coords: [23.0380, 72.5280], condition: "Fluid", color: "#0D9488" },
+        { cameraId: "C-18", name: "C-18 Prahladnagar Garden", status: "Online", coords: [23.0140, 72.5080], condition: "Fluid", color: "#0D9488" },
+        { cameraId: "C-27", name: "C-27 Ellisbridge", status: "Online", coords: [23.0220, 72.5710], condition: "Fluid", color: "#0D9488" },
+        { cameraId: "C-33", name: "C-33 Kalupur Station", status: "Online", coords: [23.0270, 72.6010], condition: "Moderate", color: "#D97706" },
+        { cameraId: "C-42", name: "C-42 Shahibaug Underpass", status: "Online", coords: [23.0600, 72.5900], condition: "Congested", color: "#E11D48" },
       ]);
       console.log('🌱 Seeded initial Cameras to MongoDB Atlas');
     }

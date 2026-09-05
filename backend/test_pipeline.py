@@ -5,6 +5,41 @@ Tests for each component of the ANPR pipeline.
 Run: python -m pytest test_pipeline.py -v
 """
 
+import sys
+import types
+
+# Polyfill imghdr and numpy.sctypes for Python 3.13 and NumPy 2.x compatibility with PaddleOCR
+if 'imghdr' not in sys.modules:
+    imghdr = types.ModuleType('imghdr')
+    def what(file, h=None):
+        if h is not None:
+            data = h[:32]
+        elif isinstance(file, (str, bytes)):
+            try:
+                with open(file, 'rb') as f:
+                    data = f.read(32)
+            except Exception:
+                return None
+        else:
+            return None
+        if data.startswith(b'\xff\xd8\xff'): return 'jpeg'
+        if data.startswith(b'\x89PNG\r\n\x1a\n'): return 'png'
+        if data.startswith(b'GIF87a') or data.startswith(b'GIF89a'): return 'gif'
+        if data.startswith(b'RIFF') and data[8:12] == b'WEBP': return 'webp'
+        return None
+    imghdr.what = what
+    sys.modules['imghdr'] = imghdr
+
+import numpy as np
+if not hasattr(np, 'sctypes'):
+    np.sctypes = {
+        'int': [np.int8, np.int16, np.int32, np.int64],
+        'uint': [np.uint8, np.uint16, np.uint32, np.uint64],
+        'float': [np.float16, np.float32, np.float64],
+        'complex': [np.complex64, np.complex128],
+        'others': [bool, object, str, bytes, getattr(np, 'void', None)]
+    }
+
 import os
 import re
 import tempfile
@@ -156,6 +191,21 @@ class TestPlatePreprocessor:
         # Width should scale proportionally (160 * 64/40 = 256)
         assert abs(w - 256) <= 1
 
+    def test_resize_upscales_further_for_very_small_crops(self):
+        """Regression test: a very small source crop (e.g. a distant
+        motorcycle plate in a low-res photo) should be upscaled beyond
+        the normal target_height, not just up to it, so the recognition
+        model gets more pixels to work with instead of losing detail."""
+        from citytrack_ai.preprocessing import PlatePreprocessor
+
+        preprocessor = PlatePreprocessor(target_height=64)
+        tiny_plate = np.zeros((25, 48, 3), dtype=np.uint8)  # ~ real-world tiny crop
+
+        resized = preprocessor._resize_to_height(tiny_plate)
+        h, w = resized.shape[:2]
+        assert h > 64, "small crops should be upscaled beyond the normal target height"
+        assert abs(w / h - 48 / 25) < 0.05, "aspect ratio must still be preserved"
+
     def test_grayscale_conversion(self):
         """Test BGR to grayscale conversion."""
         from citytrack_ai.preprocessing import PlatePreprocessor
@@ -193,8 +243,8 @@ class TestPlateOCRCorrection:
     """Tests for Indian plate format correction logic (no EasyOCR needed)."""
 
     def _get_ocr_instance(self):
-        """Create a PlateOCR instance with mocked EasyOCR reader."""
-        with patch("easyocr.Reader"):
+        """Create a PlateOCR instance with mocked PaddleOCR reader."""
+        with patch("paddleocr.PaddleOCR"):
             from citytrack_ai.ocr_engine import PlateOCR
             ocr = PlateOCR.__new__(PlateOCR)
             ocr.INDIAN_PLATE_PATTERN = PlateOCR.INDIAN_PLATE_PATTERN
@@ -224,8 +274,14 @@ class TestPlateOCRCorrection:
         """Test correction of common character misreads."""
         ocr = self._get_ocr_instance()
 
-        # O should become 0 in digit positions
-        assert ocr._correct_indian_plate("GJ0IAB1234") == "GJ01AB1234"
+        # I should become 1 in the number section (unambiguous — number
+        # section is always the last 4 chars regardless of district length)
+        assert ocr._correct_indian_plate("GJ01AB12B4") == "GJ01AB1284"
+
+        # Text that already parses as a valid plate (e.g. single-digit
+        # district) must be trusted as-is, not force-mangled into a
+        # 2-digit-district reading.
+        assert ocr._correct_indian_plate("DL1ZC5678") == "DL1ZC5678"
 
         # 0 should become O in letter positions
         assert ocr._correct_indian_plate("GJ01A81234") == "GJ01AB1234"
@@ -248,6 +304,23 @@ class TestPlateOCRCorrection:
         assert ocr._validate_plate("1234567890") is False
         assert ocr._validate_plate("GJAB011234") is False
 
+    def test_validate_plate_bh_series(self):
+        """BH-series plates (YY BH #### X) are a different format from
+        the standard state-code plates and must validate separately."""
+        ocr = self._get_ocr_instance()
+
+        assert ocr._validate_plate("22BH1234A") is True
+        assert ocr._validate_plate("05BH9999Z") is True
+
+    def test_correct_indian_plate_does_not_corrupt_single_digit_district(self):
+        """Regression test: real Indian plates can have a 1-digit district
+        code (e.g. Delhi's "DL1CAB1234"). The corrector must not blindly
+        force positions 2-3 into digits and mangle a valid letter there."""
+        ocr = self._get_ocr_instance()
+
+        assert ocr._correct_indian_plate("DL1ZC5678") == "DL1ZC5678"
+        assert ocr._correct_indian_plate("DL1CAB1234") == "DL1CAB1234"
+
     def test_extract_plate_info(self):
         """Test parsing plate into components."""
         ocr = self._get_ocr_instance()
@@ -262,6 +335,65 @@ class TestPlateOCRCorrection:
         """Test parsing invalid plate returns empty dict."""
         ocr = self._get_ocr_instance()
         assert ocr.extract_plate_info("INVALID") == {}
+
+    def test_extract_plate_info_single_digit_district(self):
+        """Regression test: fixed-position slicing used to mis-split a
+        1-digit-district plate, e.g. district_code='1C' instead of '1'
+        for 'DL1CAB1234'. Must use the actual regex match, not slicing."""
+        ocr = self._get_ocr_instance()
+
+        info = ocr.extract_plate_info("DL1CAB1234")
+        assert info["state_code"] == "DL"
+        assert info["district_code"] == "1"
+        assert info["series"] == "CAB"
+        assert info["number"] == "1234"
+
+    def test_extract_plate_info_bh_series(self):
+        """BH-series plates parse into a distinct shape (no state/district)."""
+        ocr = self._get_ocr_instance()
+
+        info = ocr.extract_plate_info("22BH1234A")
+        assert info["format"] == "bh_series"
+        assert info["year_code"] == "22"
+        assert info["number"] == "1234"
+        assert info["suffix"] == "A"
+
+    def test_order_lines_two_line_plate(self):
+        """Regression test: Indian two-wheeler plates are almost always
+        printed as two stacked rows (e.g. 'OD33' / 'N9333'). The detector
+        returns these as two separate boxes, possibly out of order; a
+        plain x-coordinate sort scrambles them into garbage. Rows must
+        be read top-to-bottom, then left-to-right within each row."""
+        ocr = self._get_ocr_instance()
+
+        top_row_box = [[10, 5], [90, 5], [90, 30], [10, 30]]
+        bottom_row_box = [[10, 35], [100, 35], [100, 60], [10, 60]]
+
+        # Detector returns them out of order (bottom row first)
+        lines = [
+            [bottom_row_box, ("N9333", 0.9)],
+            [top_row_box, ("OD33", 0.95)],
+        ]
+
+        ordered = ocr._order_lines_reading_order(lines)
+        result = "".join(text for _, (text, _) in ordered)
+        assert result == "OD33N9333"
+
+    def test_order_lines_single_line_plate_unaffected(self):
+        """Single-line plates (e.g. cars) must still read purely left-to-right."""
+        ocr = self._get_ocr_instance()
+
+        left_frag = [[10, 10], [50, 10], [50, 30], [10, 30]]
+        right_frag = [[55, 10], [120, 10], [120, 30], [55, 30]]
+
+        lines = [
+            [right_frag, ("CZ2905", 0.95)],
+            [left_frag, ("OD02", 0.95)],
+        ]
+
+        ordered = ocr._order_lines_reading_order(lines)
+        result = "".join(text for _, (text, _) in ordered)
+        assert result == "OD02CZ2905"
 
 
 # ============================================================

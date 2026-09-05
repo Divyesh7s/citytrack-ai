@@ -1,0 +1,101 @@
+# CityTrack AI — Tracking Module Configuration
+
+# MongoDB Connection
+mongodb:
+  uri: "mongodb://localhost:27017"
+  database: "citytrack"
+  collections:
+    tracklets: "tracklets"
+    global_trajectories: "global_trajectories"
+    cameras: "cameras"
+
+# BoT-SORT Parameters (per-camera tracker)
+botsort:
+  tracker_type: "bytesort"    # byte-sort/byte-track style two-stage association
+  track_high_thresh: 0.6      # Min confidence for high-priority detections
+  track_low_thresh: 0.1       # Min confidence for low-priority (2nd association)
+  new_track_thresh: 0.7       # Min confidence to create a new track
+  track_buffer: 30            # Frames to keep lost tracks alive
+  match_thresh: 0.8           # IoU+appearance combined match threshold
+  proximity_thresh: 0.5       # IoU threshold for high-conf association
+  appearance_thresh: 0.25     # Cosine distance threshold for ReID
+  cmc_method: "sparseOptFlow" # Camera motion compensation: ecc | sparseOptFlow | none
+  frame_rate: 30              # Expected camera frame rate (fps)
+
+# ReID Extractor
+reid:
+  model: "osnet_x1_0"         # torchreid model name
+  weights: "auto"             # 'auto' downloads pretrained VeRi-776 weights
+  input_size: [256, 128]      # (height, width)
+  embedding_dim: 512
+  rolling_mean_window: 5      # Average last N embeddings per track (noise reduction)
+  device: "cuda"              # cuda | cpu
+
+# Cross-Camera Vehicle Matcher
+matcher:
+  plate_exact_score: 1.0      # Score for exact plate match
+  plate_fuzzy_score: 0.95     # Score for Levenshtein distance <= 1
+  plate_min_conf: 0.6         # Min ANPR confidence to trust a plate reading
+  reid_threshold: 0.4         # Max cosine distance for ReID match
+  reid_weight: 0.5            # α — weight of ReID similarity in combined score
+  plate_partial_weight: 0.3   # β — weight of partial plate similarity
+  temporal_weight: 0.2        # γ — weight of temporal plausibility
+  min_combined_score: 0.5     # Minimum combined score to accept a match
+
+# Global Trajectory Builder
+trajectory:
+  global_id_prefix: "GV"
+  timeout_seconds: 300        # Mark trajectory complete after N seconds of no updates
+  mongo_flush_interval: 30    # Flush to MongoDB every N frames
+  max_trajectory_length: 1000 # Max waypoints per global trajectory (trim oldest)
+
+# Camera Graph — topology with travel time estimates (seconds)
+# Add your actual camera IDs here; these are demo placeholders
+camera_graph:
+  cam_01:
+    location: {name: "Junction A", x: 100, y: 200}   # pixel on map canvas
+    neighbors:
+      cam_02: {min_travel_time: 20, max_travel_time: 90}
+      cam_03: {min_travel_time: 60, max_travel_time: 180}
+  cam_02:
+    location: {name: "Junction B", x: 350, y: 150}
+    neighbors:
+      cam_01: {min_travel_time: 20, max_travel_time: 90}
+      cam_03: {min_travel_time: 25, max_travel_time: 100}
+      cam_04: {min_travel_time: 40, max_travel_time: 130}
+  cam_03:
+    location: {name: "Junction C", x: 200, y: 400}
+    neighbors:
+      cam_01: {min_travel_time: 60, max_travel_time: 180}
+      cam_02: {min_travel_time: 25, max_travel_time: 100}
+      cam_04: {min_travel_time: 30, max_travel_time: 110}
+  cam_04:
+    location: {name: "Junction D", x: 500, y: 350}
+    neighbors:
+      cam_02: {min_travel_time: 40, max_travel_time: 130}
+      cam_03: {min_travel_time: 30, max_travel_time: 110}
+
+# Visualizer
+visualizer:
+  map_canvas_size: [800, 800]    # Top-down map window size (w, h)
+  camera_node_radius: 15
+  track_tail_length: 20          # Number of past centroids to draw as trail
+  font_scale: 0.5
+  colors_by_class:
+    car: [0, 255, 0]
+    truck: [0, 165, 255]
+    bus: [0, 0, 255]
+    motorcycle: [255, 0, 255]
+  show_reid_distance: false       # Overlay cosine distance score on boxes
+
+# Demo / Simulation
+demo:
+  # Map camera IDs to video file paths for multi-camera simulation
+  camera_sources:
+    cam_01: "demo/videos/cam_01.mp4"
+    cam_02: "demo/videos/cam_02.mp4"
+    cam_03: "demo/videos/cam_03.mp4"
+    cam_04: "demo/videos/cam_04.mp4"
+  loop_video: true               # Loop short demo videos
+  simulated_anpr_error_rate: 0.15 # 15% chance plate is unreadable (forces ReID fallback)
+  target_fps: 15                 # Processing speed cap for demo

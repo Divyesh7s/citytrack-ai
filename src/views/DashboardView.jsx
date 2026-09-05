@@ -5,12 +5,13 @@ import MapView from '../components/MapView';
 import SparklineChart from '../components/SparklineChart';
 import DonutChart from '../components/DonutChart';
 import { mockData } from '../data/mockData';
-import { fetchKPIs, fetchAlerts, fetchAnalytics, fetchVIPStats, fetchActiveVIPMovements } from '../services/api';
+import { fetchKPIs, fetchAlerts, fetchAnalytics, fetchCameras, fetchVIPStats, fetchActiveVIPMovements } from '../services/api';
 
 export default function DashboardView({ onNavigate }) {
   const [kpis, setKpis] = useState(mockData.kpis);
   const [alerts, setAlerts] = useState(mockData.alerts);
   const [analytics, setAnalytics] = useState(null);
+  const [cameras, setCameras] = useState([]);
   const [vipStats, setVipStats] = useState(null);
   const [activeVips, setActiveVips] = useState([]);
 
@@ -18,6 +19,7 @@ export default function DashboardView({ onNavigate }) {
     fetchKPIs().then(data => data && setKpis(data));
     fetchAlerts().then(data => data && setAlerts(data));
     fetchAnalytics().then(data => data && setAnalytics(data));
+    fetchCameras().then(data => data?.details && setCameras(data.details));
     fetchVIPStats().then(data => data && setVipStats(data));
     fetchActiveVIPMovements().then(data => data && setActiveVips(data));
   }, []);
@@ -26,14 +28,16 @@ export default function DashboardView({ onNavigate }) {
     <main className="content-body">
       <div className="overview-header">
         <div>
-          <h2>City Overview</h2>
-          <p style={{ color: 'var(--text-muted)', fontSize: 12 }}>Real-time traffic monitor and analytics</p>
+          <h2>SECTOR OVERVIEW // AHMEDABAD</h2>
+          <p className="cyber-mono" style={{ color: 'var(--text-secondary)', fontSize: 11, marginTop: 3 }}>
+            SURVEILLANCE RADAR: <span className="cyber-accent-green">ARMED</span> • BOT-SORT TRACKER: <span className="cyber-accent-cyan">ACTIVE</span> • YOLOv8+OCR: <span className="cyber-accent-cyan">30 FPS</span>
+          </p>
         </div>
         <div className="kpi-grid">
-          <KpiCard icon={Video} color="blue" value={kpis.cameras} label="Total Cameras" />
-          <KpiCard icon={Car} color="purple" value={kpis.vehicles} label="Vehicles Today" />
-          <KpiCard icon={Gauge} color="green" value={kpis.speed} label="Avg. Speed" />
-          <KpiCard icon={Activity} color="orange" value={kpis.density} label="Traffic Density" />
+          <KpiCard icon={Video} color="blue" value={kpis.cameras} label="Active Nodes" />
+          <KpiCard icon={Car} color="green" value={kpis.vehicles} label="Target Sightings" />
+          <KpiCard icon={Gauge} color="orange" value={kpis.speed} label="Average Speed" />
+          <KpiCard icon={Activity} color="purple" value={kpis.density} label="Sector Density" />
         </div>
       </div>
 
@@ -87,23 +91,24 @@ export default function DashboardView({ onNavigate }) {
 
       <div className="middle-grid">
         <div className="card map-container">
-          <MapView vipRoutes={activeVips} />
+          <MapView cameras={cameras} vipRoutes={activeVips} />
           <div className="map-legend">
-            <b>Map Corridors</b>
-            <div><span className="dot green"></span> Fluid Traffic</div>
-            <div><span className="dot orange"></span> Moderate</div>
-            <div><span className="dot red"></span> Congested / VIP Corridor</div>
+            <b style={{ color: 'var(--cyber-cyan)', marginBottom: 2 }}>TRAFFIC DENSITY MATRIX</b>
+            <div><span className="dot green"></span> Fluid (&lt;40%)</div>
+            <div><span className="dot orange"></span> Moderate (40-70%)</div>
+            <div><span className="dot red"></span> Congested / VIP Corridor (&gt;70%)</div>
           </div>
         </div>
 
         <div className="card alerts-panel">
           <div className="card-header">
-            <h3>Recent Alerts</h3>
+            <h3>Intercept Alerts</h3>
             <span 
-              style={{ fontSize: 11, color: 'var(--accent-purple)', cursor: 'pointer' }}
+              className="cyber-mono" 
+              style={{ fontSize: 10, color: 'var(--cyber-cyan)', cursor: 'pointer' }}
               onClick={() => onNavigate && onNavigate('alerts')}
             >
-              View All
+              STREAM LIVE
             </span>
           </div>
           <div className="alerts-list">

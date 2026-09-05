@@ -3,7 +3,13 @@
 
 # AI/ML Pipeline
 ultralytics>=8.3.0          # YOLOv8 for vehicle + plate detection
-easyocr>=1.7.0              # OCR for license plate text recognition
+# NOTE: pin paddleocr to the 2.x line — PaddleOCR 3.x renamed the
+# constructor kwargs (use_angle_cls -> use_textline_orientation, no more
+# use_gpu/show_log) and replaced .ocr() with .predict(), which is a
+# breaking change for the code in citytrack_ai/ocr_engine.py.
+paddlepaddle==3.0.0         # PaddleOCR's deep learning backend (CPU build, Windows 3.13 compatible)
+paddleocr==2.7.3            # OCR for license plate text recognition
+# numpy<2                   # (uncomment only if using Python <=3.12, causes build errors on Python 3.13)
 opencv-python-headless>=4.8.0  # Image processing (headless for server use)
 
 # Core
@@ -12,3 +18,8 @@ Pillow>=10.0.0
 
 # Testing
 pytest>=7.0.0
+
+# API Microservice
+fastapi>=0.100.0
+uvicorn>=0.20.0
+pydantic>=2.0.0

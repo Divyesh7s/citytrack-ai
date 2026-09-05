@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import Sidebar from './components/Sidebar';
-import Header from './components/Header';
+import CyberCommandDeck from './components/CyberCommandDeck';
 import DashboardView from './views/DashboardView';
 import LiveCamerasView from './views/LiveCamerasView';
 import VehicleTrackingView from './views/VehicleTrackingView';
@@ -10,6 +9,9 @@ import CameraNetworkView from './views/CameraNetworkView';
 import VIPMovementManagementView from './views/VIPMovementManagementView';
 import AmbulanceRoutePlannerView from './views/AmbulanceRoutePlannerView';
 import AuthView from './views/AuthView';
+import ReportsView from './views/ReportsView';
+import MissingPersonsView from './views/MissingPersonsView';
+import SettingsView from './views/SettingsView';
 import { getStoredUser, fetchCurrentUser, logoutUser } from './services/api';
 
 export default function App() {
@@ -42,6 +44,9 @@ export default function App() {
       case 'analytics': return <TrafficAnalyticsView />;
       case 'alerts': return <AlertsView />;
       case 'network': return <CameraNetworkView />;
+      case 'reports': return <ReportsView />;
+      case 'missing': return <MissingPersonsView />;
+      case 'settings': return <SettingsView />;
       default: return <DashboardView onNavigate={(view) => setActiveView(view)} />;
     }
   };
@@ -52,16 +57,16 @@ export default function App() {
   }
 
   return (
-    <div className="app-layout">
-      <Sidebar 
+    <div className="cyber-app-shell">
+      <CyberCommandDeck 
         activeView={activeView} 
         setActiveView={setActiveView} 
         onLogout={handleLogout} 
+        user={currentUser}
       />
-      <div className="main-wrapper">
-        <Header user={currentUser} />
+      <main className="cyber-viewport">
         {renderView()}
-      </div>
+      </main>
     </div>
   );
 }
