@@ -118,6 +118,48 @@ app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
 // ----------------------------------------------------
+// Root Landing Route
+// ----------------------------------------------------
+app.get('/', (req, res) => {
+  res.send(`
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+      <meta charset="UTF-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <title>CityTrack AI — Backend API Server</title>
+      <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0b1120; color: #f8fafc; margin: 0; padding: 40px 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 80vh; }
+        .card { background: #1e293b; border: 1px solid #334155; border-radius: 16px; max-width: 600px; width: 100%; padding: 32px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5); }
+        h1 { color: #38bdf8; margin-top: 0; font-size: 24px; display: flex; align-items: center; gap: 10px; }
+        p { color: #94a3b8; line-height: 1.6; }
+        .btn { display: inline-block; background: linear-gradient(135deg, #2563eb, #06b6d4); color: white; font-weight: 600; text-decoration: none; padding: 12px 24px; border-radius: 8px; margin-top: 16px; transition: transform 0.2s, opacity 0.2s; }
+        .btn:hover { opacity: 0.9; transform: translateY(-1px); }
+        .links { margin-top: 24px; padding-top: 20px; border-top: 1px solid #334155; }
+        .links a { color: #38bdf8; text-decoration: none; margin-right: 16px; font-size: 14px; }
+        .links a:hover { text-decoration: underline; }
+        .badge { background: #065f46; color: #34d399; padding: 4px 10px; border-radius: 9999px; font-size: 12px; font-weight: 600; }
+      </style>
+    </head>
+    <body>
+      <div class="card">
+        <h1>CityTrack AI Server <span class="badge">Port 5000 Online</span></h1>
+        <p>This is the <strong>Node.js Express Backend & Routing Engine</strong>. The interactive frontend user interface is running on <strong>Port 5173</strong>.</p>
+        <a href="http://localhost:5173" class="btn">🚀 Open Frontend UI (http://localhost:5173)</a>
+        <div class="links">
+          <strong>Quick API Links:</strong><br><br>
+          <a href="/api/health" target="_blank">/api/health</a>
+          <a href="/api/vip-movements" target="_blank">/api/vip-movements</a>
+          <a href="/api/kpis" target="_blank">/api/kpis</a>
+          <a href="/api/cameras" target="_blank">/api/cameras</a>
+        </div>
+      </div>
+    </body>
+    </html>
+  `);
+});
+
+// ----------------------------------------------------
 // Authentication Endpoints
 // ----------------------------------------------------
 app.post('/api/auth/signup', async (req, res) => {
