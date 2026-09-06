@@ -1,5 +1,20 @@
-// In-memory data store with live state management for CityTrack AI
+// In-memory data store with live state management & file persistence for CityTrack AI
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import { hashPassword } from './auth.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const DATA_DIR = path.join(__dirname, 'data');
+
+if (!fs.existsSync(DATA_DIR)) {
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+  } catch (err) {
+    console.warn('Could not create data directory:', err.message);
+  }
+}
 
 class CityTrackStore {
   constructor() {
@@ -222,15 +237,14 @@ class CityTrackStore {
       },
     };
 
-    // Initial VIP Movements
+    // Initial VIP Movements Default Seed
     const now = new Date();
     const plusTwoHours = new Date(now.getTime() + 2 * 60 * 60 * 1000);
     const plusFourHours = new Date(now.getTime() + 4 * 60 * 60 * 1000);
-    const plusSixHours = new Date(now.getTime() + 6 * 60 * 60 * 1000);
     const minusTwoHours = new Date(now.getTime() - 2 * 60 * 60 * 1000);
     const minusOneHour = new Date(now.getTime() - 1 * 60 * 60 * 1000);
 
-    this.vipMovements = [
+    const defaultVipMovements = [
       {
         id: 'vip-1',
         name: 'State Dignitary Convoy — Airport to Raj Bhavan',
@@ -315,7 +329,9 @@ class CityTrackStore {
       },
     ];
 
-    this.missingPersons = [
+    this.vipMovements = this.loadFromFile('vip_movements.json', defaultVipMovements);
+
+    const defaultMissingPersons = [
       {
         id: "mp-1",
         caseId: "CASE-MP-4921",
@@ -359,6 +375,35 @@ class CityTrackStore {
         sightings: []
       }
     ];
+
+    this.missingPersons = this.loadFromFile('missing_persons.json', defaultMissingPersons);
+  }
+
+  // --- File Persistence Helpers ---
+  loadFromFile(filename, fallbackData) {
+    const filePath = path.join(DATA_DIR, filename);
+    try {
+      if (fs.existsSync(filePath)) {
+        const raw = fs.readFileSync(filePath, 'utf-8');
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed;
+        }
+      }
+    } catch (err) {
+      console.warn(`Could not load ${filename}:`, err.message);
+    }
+    this.saveToFile(filename, fallbackData);
+    return fallbackData;
+  }
+
+  saveToFile(filename, data) {
+    const filePath = path.join(DATA_DIR, filename);
+    try {
+      fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf-8');
+    } catch (err) {
+      console.warn(`Could not save ${filename}:`, err.message);
+    }
   }
 
   // --- VIP Movement Methods ---
@@ -435,6 +480,7 @@ class CityTrackStore {
       updatedAt: new Date().toISOString(),
     };
     this.vipMovements.unshift(newMovement);
+    this.saveToFile('vip_movements.json', this.vipMovements);
     return newMovement;
   }
 
@@ -452,13 +498,18 @@ class CityTrackStore {
       updatedAt: new Date().toISOString(),
     };
     this.vipMovements[index] = updated;
+    this.saveToFile('vip_movements.json', this.vipMovements);
     return updated;
   }
 
   deleteVipMovement(id) {
     const initialLen = this.vipMovements.length;
     this.vipMovements = this.vipMovements.filter((m) => m.id !== id && String(m._id) !== String(id));
-    return this.vipMovements.length < initialLen;
+    const deleted = this.vipMovements.length < initialLen;
+    if (deleted) {
+      this.saveToFile('vip_movements.json', this.vipMovements);
+    }
+    return deleted;
   }
 
   // --- Auth Methods ---
@@ -843,6 +894,7 @@ class CityTrackStore {
       sightings: data.sightings || []
     };
     this.missingPersons.unshift(newPerson);
+    this.saveToFile('missing_persons.json', this.missingPersons);
     return newPerson;
   }
 
@@ -850,6 +902,7 @@ class CityTrackStore {
     const person = this.missingPersons.find((p) => p.id === id || p.caseId === id);
     if (person) {
       person.status = status;
+      this.saveToFile('missing_persons.json', this.missingPersons);
       return person;
     }
     return null;
@@ -873,6 +926,7 @@ class CityTrackStore {
       updatedAt: new Date().toISOString(),
     };
     this.missingPersons[index] = updated;
+    this.saveToFile('missing_persons.json', this.missingPersons);
     return updated;
   }
 
@@ -887,7 +941,11 @@ class CityTrackStore {
           (p._id && String(p._id).toLowerCase() === clean)
         )
     );
-    return this.missingPersons.length < initialLen;
+    const deleted = this.missingPersons.length < initialLen;
+    if (deleted) {
+      this.saveToFile('missing_persons.json', this.missingPersons);
+    }
+    return deleted;
   }
 
   scanCctvForMissingPerson(personId) {
@@ -927,6 +985,7 @@ class CityTrackStore {
     };
 
     person.sightings.unshift(newSighting);
+    this.saveToFile('missing_persons.json', this.missingPersons);
 
     // Auto-generate a Critical Alert for the operator
     const alertRecord = {

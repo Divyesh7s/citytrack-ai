@@ -11,6 +11,7 @@ import { VehicleTracking } from './models/VehicleTracking.js';
 import { Analytics } from './models/Analytics.js';
 import { User } from './models/User.js';
 import { VIPMovement } from './models/VIPMovement.js';
+import { MissingPerson } from './models/MissingPerson.js';
 import { hashPassword } from './auth.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -255,6 +256,54 @@ export async function seedDatabaseIfEmpty() {
         },
       ]);
       console.log('🌱 Seeded initial VIP Movements to MongoDB Atlas');
+    }
+
+    // 9. Seed Missing Persons
+    const missingCount = await MissingPerson.countDocuments();
+    if (missingCount === 0) {
+      await MissingPerson.insertMany([
+        {
+          caseId: "CASE-MP-4921",
+          name: "Aarav Sharma",
+          age: 14,
+          gender: "Male",
+          photoUrl: "https://images.unsplash.com/photo-1544717305-2782549b5136?w=400&q=80",
+          faceCropUrl: "https://images.unsplash.com/photo-1544717305-2782549b5136?w=200&q=80",
+          faceEmbedding: Array.from({ length: 128 }, (_, i) => Math.sin(i * 0.4) * 0.088),
+          lastKnownLocation: "C-02 Prahladnagar",
+          lastSeenDate: "04 Sep 2026, 04:30 PM",
+          contactNumber: "+91 98250 12345",
+          caseNotes: "Last seen near Prahladnagar Garden wearing a blue school backpack. Case filed by guardian.",
+          status: "SEARCHING",
+          sightings: [
+            {
+              cameraId: "C-02",
+              cameraName: "C-02 Prahladnagar",
+              location: "Prahladnagar Crossroad",
+              confidence: 0.91,
+              timestamp: "Today 10:45 AM",
+              cctvCropUrl: "https://images.unsplash.com/photo-1544717305-2782549b5136?w=200&q=80",
+              status: "CONFIRMED SIGHTING"
+            }
+          ]
+        },
+        {
+          caseId: "CASE-MP-5012",
+          name: "Ananya Patel",
+          age: 22,
+          gender: "Female",
+          photoUrl: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=400&q=80",
+          faceCropUrl: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200&q=80",
+          faceEmbedding: Array.from({ length: 128 }, (_, i) => Math.cos(i * 0.35) * 0.088),
+          lastKnownLocation: "C-01 SG Highway",
+          lastSeenDate: "03 Sep 2026, 08:15 PM",
+          contactNumber: "+91 97240 67890",
+          caseNotes: "College student missed transit connection near SG Highway. Silver wristwatch, black jacket.",
+          status: "SEARCHING",
+          sightings: []
+        }
+      ]);
+      console.log('🌱 Seeded initial Missing Persons to MongoDB Atlas');
     }
   } catch (seedErr) {
     console.error('Error during database seeding:', seedErr.message);

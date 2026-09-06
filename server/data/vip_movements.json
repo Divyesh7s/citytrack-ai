@@ -1,0 +1,164 @@
+[
+  {
+    "id": "vip-1",
+    "name": "State Dignitary Convoy — Airport to Raj Bhavan",
+    "vipName": "Prime Minister Escort & Delegation",
+    "startLocation": "Ahmedabad International Airport",
+    "startCoords": [
+      23.0734,
+      72.6266
+    ],
+    "destination": "Raj Bhavan / Gandhinagar",
+    "destCoords": [
+      23.2156,
+      72.6369
+    ],
+    "affectedRoads": [
+      "Airport Road",
+      "Indira Bridge",
+      "Koba Circle",
+      "Gandhinagar Highway"
+    ],
+    "routeCoords": [
+      [
+        23.0734,
+        72.6266
+      ],
+      [
+        23.08,
+        72.625
+      ],
+      [
+        23.095,
+        72.62
+      ],
+      [
+        23.12,
+        72.622
+      ],
+      [
+        23.16,
+        72.63
+      ],
+      [
+        23.2156,
+        72.6369
+      ]
+    ],
+    "corridorRadiusMeters": 350,
+    "startDateTime": "2026-09-06T15:03:23.825Z",
+    "endDateTime": "2026-09-06T17:03:23.825Z",
+    "status": "Active",
+    "priority": "Critical",
+    "emergencyCorridorAllowed": false,
+    "notes": "Strict security perimeter. All civilian and non-corridor transit rerouted via SP Ring Road.",
+    "createdBy": "Chief Administrator",
+    "createdAt": "2026-09-06T15:03:23.825Z",
+    "updatedAt": "2026-09-06T15:03:23.825Z"
+  },
+  {
+    "id": "vip-2",
+    "name": "International Trade Summit Delegation",
+    "vipName": "Diplomatic Convoy",
+    "startLocation": "Hotel Courtyard by Marriott (SG Highway)",
+    "startCoords": [
+      23.028,
+      72.505
+    ],
+    "destination": "Mahatma Mandir Convention Centre",
+    "destCoords": [
+      23.215,
+      72.65
+    ],
+    "affectedRoads": [
+      "SG Highway",
+      "Iscon Cross Road",
+      "Pakwan Junction",
+      "Thaltej Cross Road"
+    ],
+    "routeCoords": [
+      [
+        23.028,
+        72.505
+      ],
+      [
+        23.035,
+        72.51
+      ],
+      [
+        23.05,
+        72.52
+      ],
+      [
+        23.08,
+        72.535
+      ],
+      [
+        23.14,
+        72.58
+      ],
+      [
+        23.215,
+        72.65
+      ]
+    ],
+    "corridorRadiusMeters": 300,
+    "startDateTime": "2026-09-06T17:03:23.825Z",
+    "endDateTime": "2026-09-06T19:03:23.825Z",
+    "status": "Scheduled",
+    "priority": "High",
+    "emergencyCorridorAllowed": true,
+    "notes": "Emergency vehicles permitted with prior green corridor clearance.",
+    "createdBy": "Traffic Controller",
+    "createdAt": "2026-09-06T15:03:23.825Z",
+    "updatedAt": "2026-09-06T15:03:23.825Z"
+  },
+  {
+    "id": "vip-3",
+    "name": "Ministerial Cultural Event Visit",
+    "vipName": "Cabinet Minister",
+    "startLocation": "Sabarmati Riverfront",
+    "startCoords": [
+      23.038,
+      72.578
+    ],
+    "destination": "Science City Road",
+    "destCoords": [
+      23.078,
+      72.495
+    ],
+    "affectedRoads": [
+      "Ashram Road",
+      "Drive-In Road",
+      "Science City Road"
+    ],
+    "routeCoords": [
+      [
+        23.038,
+        72.578
+      ],
+      [
+        23.045,
+        72.55
+      ],
+      [
+        23.06,
+        72.52
+      ],
+      [
+        23.078,
+        72.495
+      ]
+    ],
+    "corridorRadiusMeters": 250,
+    "startDateTime": "2026-09-06T13:03:23.825Z",
+    "endDateTime": "2026-09-06T14:03:23.825Z",
+    "status": "Completed",
+    "priority": "Medium",
+    "emergencyCorridorAllowed": true,
+    "notes": "Movement completed. Corridors reopened for normal traffic.",
+    "createdBy": "Chief Administrator",
+    "createdAt": "2026-09-06T13:03:23.825Z",
+    "updatedAt": "2026-09-06T14:03:23.825Z"
+  }
+]
