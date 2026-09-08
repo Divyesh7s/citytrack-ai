@@ -8,6 +8,7 @@ import { spawn } from 'node:child_process';
 import dotenv from 'dotenv';
 
 import { connectDB, isDbConnected } from './db.js';
+import { User } from './models/User.js';
 import { KPI } from './models/KPI.js';
 import { Alert } from './models/Alert.js';
 import { Camera } from './models/Camera.js';
