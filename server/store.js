@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { hashPassword } from './auth.js';
+import { findRoadGraphRoute } from './routing.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -744,7 +745,22 @@ class CityTrackStore {
       };
     });
 
-    const routeCoordinates = enrichedHistory.map((h) => h.coords);
+    // Generate 100% on-road street polyline between consecutive camera checkpoints
+    let onRoadRoute = [];
+    for (let i = 0; i < enrichedHistory.length - 1; i++) {
+      const p1 = enrichedHistory[i].coords;
+      const p2 = enrichedHistory[i + 1].coords;
+      const segment = findRoadGraphRoute(p1, p2);
+      if (i === 0) {
+        onRoadRoute = segment.coordinates;
+      } else {
+        onRoadRoute = onRoadRoute.concat(segment.coordinates.slice(1));
+      }
+    }
+    if (onRoadRoute.length === 0) {
+      onRoadRoute = enrichedHistory.map((h) => h.coords);
+    }
+    const routeCoordinates = onRoadRoute;
 
     const profile = this.vehicleProfiles[query] || {
       plate: query,

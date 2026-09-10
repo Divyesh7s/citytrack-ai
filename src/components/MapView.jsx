@@ -1,14 +1,14 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { 
   MapContainer, TileLayer, CircleMarker, Marker, Popup, 
   Tooltip, Polyline, useMap, useMapEvents 
 } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { CITY_PLACES } from '../data/cityPlaces';
+import { GUJARAT_REGIONS, GUJARAT_GIS_PLACES, CITY_PLACES } from '../data/cityPlaces';
 import { 
   Layers, MapPin, Navigation, ShieldAlert, Crosshair, 
-  CheckCircle, Search
+  CheckCircle, Search, Compass, Globe
 } from 'lucide-react';
 
 // Tile providers with zero API keys and no watermarks
@@ -47,11 +47,21 @@ const TILE_PROVIDERS = {
   },
 };
 
-// Dynamic map controller to pan/fit bounds to route or active checkpoint / live ambulance tracking
-function MapBoundsController({ route, activeCoords, ambulanceLivePosition, followVehicle }) {
+// Dynamic map controller to pan/fit bounds to route or active checkpoint / live ambulance tracking / region jumps
+function MapBoundsController({ route, activeCoords, ambulanceLivePosition, followVehicle, targetRegion }) {
   const map = useMap();
+  const prevRegionRef = useRef(targetRegion);
 
   useEffect(() => {
+    if (prevRegionRef.current !== targetRegion && targetRegion) {
+      prevRegionRef.current = targetRegion;
+      const regionObj = GUJARAT_REGIONS.find((r) => r.id === targetRegion);
+      if (regionObj) {
+        map.flyTo(regionObj.center, regionObj.zoom, { duration: 0.8 });
+        return;
+      }
+    }
+
     if (followVehicle && ambulanceLivePosition && Array.isArray(ambulanceLivePosition)) {
       map.panTo(ambulanceLivePosition, { animate: true, duration: 0.4 });
     } else if (activeCoords && Array.isArray(activeCoords) && activeCoords.length === 2) {
@@ -66,7 +76,7 @@ function MapBoundsController({ route, activeCoords, ambulanceLivePosition, follo
     } else if (route && route.length === 1) {
       map.flyTo(route[0], 14, { duration: 0.6 });
     }
-  }, [route, activeCoords, ambulanceLivePosition, followVehicle, map]);
+  }, [route, activeCoords, ambulanceLivePosition, followVehicle, targetRegion, map]);
 
   return null;
 }
@@ -267,6 +277,10 @@ const createPlaceIcon = (category) => {
     bg = '#d97706';
     emoji = '🚦';
     border = '#fbbf24';
+  } else if (category === 'highway') {
+    bg = '#0369a1';
+    emoji = '🛣️';
+    border = '#38bdf8';
   }
 
   return L.divIcon({
@@ -321,9 +335,12 @@ export default function MapView({
   center = null,
   zoom = 12,
   showPlacesDefault = true,
+  defaultRegion = 'ALL',
 }) {
   const [tileMode, setTileMode] = useState('osm');
+  const [activeRegion, setActiveRegion] = useState(defaultRegion);
   const [placeFilter, setPlaceFilter] = useState('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
   const [showLayerPicker, setShowLayerPicker] = useState(false);
 
   const getCyberPinColor = (status, condition) => {
@@ -364,9 +381,26 @@ export default function MapView({
 
   const displayedPlaces = useMemo(() => {
     if (placeFilter === 'NONE') return [];
-    if (placeFilter === 'ALL') return CITY_PLACES;
-    return CITY_PLACES.filter((p) => p.category === placeFilter);
-  }, [placeFilter]);
+    let list = GUJARAT_GIS_PLACES;
+    if (activeRegion !== 'ALL') {
+      list = list.filter((p) => p.region === activeRegion);
+    }
+    if (placeFilter !== 'ALL') {
+      list = list.filter((p) => p.category === placeFilter);
+    }
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase().trim();
+      list = list.filter(
+        (p) =>
+          p.name.toLowerCase().includes(q) ||
+          p.shortName.toLowerCase().includes(q) ||
+          (p.district && p.district.toLowerCase().includes(q)) ||
+          p.address.toLowerCase().includes(q) ||
+          p.type.toLowerCase().includes(q)
+      );
+    }
+    return list;
+  }, [placeFilter, activeRegion, searchQuery]);
 
   const activeCoords = useMemo(() => {
     if (activeWaypointIndex !== null && waypoints?.[activeWaypointIndex]?.coords) {
@@ -375,7 +409,7 @@ export default function MapView({
     return null;
   }, [activeWaypointIndex, waypoints]);
 
-  const mapCenter = center || (route?.length ? route[0] : [23.0550, 72.5850]);
+  const mapCenter = center || (route?.length ? route[0] : [22.2587, 71.1924]);
   const activeTile = TILE_PROVIDERS[tileMode] || TILE_PROVIDERS.osm;
 
   // Support VITE_CARTO_API_KEY if configured in root .env
@@ -386,7 +420,7 @@ export default function MapView({
 
   return (
     <div style={{ width: '100%', height: height, minHeight: '100%', position: 'relative' }}>
-      {/* Tactical Map Places Filter HUD (Top Left) */}
+      {/* Tactical Map Places & Gujarat Region HUD (Top Left) */}
       <div 
         style={{
           position: 'absolute',
@@ -395,22 +429,47 @@ export default function MapView({
           zIndex: 1000,
           display: 'flex',
           flexWrap: 'wrap',
-          gap: 5,
+          gap: 6,
           alignItems: 'center',
-          background: 'rgba(7, 11, 20, 0.92)',
+          background: 'rgba(7, 11, 20, 0.94)',
           backdropFilter: 'blur(8px)',
           border: '1px solid rgba(56, 189, 248, 0.3)',
-          padding: '5px 8px',
-          borderRadius: 6,
-          boxShadow: '0 4px 16px rgba(0, 0, 0, 0.6)',
-          maxWidth: 'calc(100% - 130px)',
+          padding: '6px 10px',
+          borderRadius: 8,
+          boxShadow: '0 4px 20px rgba(0, 0, 0, 0.7)',
+          maxWidth: 'calc(100% - 140px)',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 4, color: '#38bdf8', fontSize: 10, fontWeight: 700, fontFamily: 'monospace' }}>
-          <MapPin size={12} />
-          <span>PLACES:</span>
+        {/* Gujarat Region Quick Navigator Dropdown */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+          <Globe size={13} color="#38bdf8" />
+          <select
+            value={activeRegion}
+            onChange={(e) => setActiveRegion(e.target.value)}
+            style={{
+              background: '#0f172a',
+              color: '#38bdf8',
+              border: '1px solid #0284c7',
+              borderRadius: 4,
+              fontSize: 11,
+              fontWeight: 700,
+              padding: '3px 6px',
+              cursor: 'pointer',
+              outline: 'none',
+            }}
+            title="Jump to Gujarat Region / City"
+          >
+            {GUJARAT_REGIONS.map((reg) => (
+              <option key={reg.id} value={reg.id}>
+                {reg.name}
+              </option>
+            ))}
+          </select>
         </div>
 
+        <div style={{ width: 1, height: 16, background: 'rgba(255,255,255,0.15)', margin: '0 2px' }}></div>
+
+        {/* Category Filters */}
         <button
           type="button"
           onClick={() => setPlaceFilter('ALL')}
@@ -425,7 +484,7 @@ export default function MapView({
             fontWeight: placeFilter === 'ALL' ? 700 : 500,
           }}
         >
-          All ({CITY_PLACES.length})
+          All ({displayedPlaces.length})
         </button>
 
         <button
@@ -442,7 +501,7 @@ export default function MapView({
             fontWeight: placeFilter === 'hospital' ? 700 : 500,
           }}
         >
-          🏥 Hospitals (10)
+          🏥 Hospitals
         </button>
 
         <button
@@ -459,7 +518,7 @@ export default function MapView({
             fontWeight: placeFilter === 'transit' ? 700 : 500,
           }}
         >
-          ✈️ Airport & Transit (5)
+          ✈️ Transit & Ports
         </button>
 
         <button
@@ -476,7 +535,24 @@ export default function MapView({
             fontWeight: placeFilter === 'security' ? 700 : 500,
           }}
         >
-          🏛️ VIP & Govt (7)
+          🏛️ Security & Command
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setPlaceFilter('highway')}
+          style={{
+            background: placeFilter === 'highway' ? '#0369a1' : 'rgba(30, 41, 59, 0.8)',
+            color: '#fff',
+            border: '1px solid ' + (placeFilter === 'highway' ? '#38bdf8' : '#334155'),
+            fontSize: 10,
+            padding: '2px 7px',
+            borderRadius: 4,
+            cursor: 'pointer',
+            fontWeight: placeFilter === 'highway' ? 700 : 500,
+          }}
+        >
+          🛣️ Expressways
         </button>
 
         <button
@@ -493,7 +569,7 @@ export default function MapView({
             fontWeight: placeFilter === 'junction' ? 700 : 500,
           }}
         >
-          🚦 Junctions (10)
+          🚦 Junctions
         </button>
 
         <button
@@ -509,8 +585,36 @@ export default function MapView({
             cursor: 'pointer',
           }}
         >
-          {placeFilter === 'NONE' ? '👁️ Show Places' : 'Hide Places'}
+          {placeFilter === 'NONE' ? '👁️ Show Places' : 'Hide'}
         </button>
+
+        {/* Quick Search Input */}
+        <div style={{ display: 'flex', alignItems: 'center', background: '#0b1120', border: '1px solid #334155', borderRadius: 4, padding: '1px 6px' }}>
+          <Search size={11} color="#64748B" />
+          <input
+            type="text"
+            placeholder="Search Gujarat GIS..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              outline: 'none',
+              color: '#F8FAFC',
+              fontSize: 10,
+              padding: '2px 4px',
+              width: 110,
+            }}
+          />
+          {searchQuery && (
+            <button
+              onClick={() => setSearchQuery('')}
+              style={{ background: 'transparent', border: 'none', color: '#94A3B8', fontSize: 10, cursor: 'pointer', padding: 0 }}
+            >
+              ✕
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Layer Switcher Button (Top Right) */}
@@ -603,11 +707,12 @@ export default function MapView({
           route={route || recommendedRoute?.coordinates} 
           activeCoords={activeCoords} 
           ambulanceLivePosition={ambulanceLivePosition} 
-          followVehicle={followVehicle} 
+          followVehicle={followVehicle}
+          targetRegion={activeRegion}
         />
         {onMapClick && <MapClickHandler onMapClick={onMapClick} />}
 
-        {/* 1. Master City Places Directory (Hospitals, Transit, Govt, Junctions) */}
+        {/* 1. Master Gujarat Places Directory (Hospitals, Transit, Govt, Junctions, Highways) */}
         {displayedPlaces.map((place) => (
           <Marker
             key={`city-place-${place.id}`}
@@ -615,22 +720,30 @@ export default function MapView({
             icon={createPlaceIcon(place.category)}
           >
             <Popup>
-              <div style={{ color: '#0F172A', fontSize: 12, minWidth: 220 }}>
+              <div style={{ color: '#0F172A', fontSize: 12, minWidth: 240, maxWidth: 300 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-                  <span style={{ fontSize: 16 }}>
-                    {place.category === 'hospital' ? '🏥' : place.category === 'transit' ? '✈️' : place.category === 'security' ? '🏛️' : '🚦'}
+                  <span style={{ fontSize: 18 }}>
+                    {place.category === 'hospital' ? '🏥' : place.category === 'transit' ? '✈️' : place.category === 'security' ? '🏛️' : place.category === 'highway' ? '🛣️' : place.category === 'junction' ? '🚦' : '📍'}
                   </span>
                   <div>
                     <b style={{ fontSize: 13, color: '#0F172A', lineHeight: 1.2 }}>{place.name}</b>
-                    <div style={{ fontSize: 10, color: '#64748B', fontWeight: 600 }}>{place.type}</div>
+                    <div style={{ fontSize: 10, color: '#64748B', fontWeight: 600 }}>
+                      {place.district ? `${place.district} • ` : ''}{place.type}
+                    </div>
                   </div>
                 </div>
 
+                {place.bedsAvailable !== undefined && (
+                  <div style={{ background: '#ECFDF5', color: '#047857', padding: '2px 6px', borderRadius: 4, fontSize: 10, fontWeight: 700, margin: '3px 0 6px 0', display: 'inline-block' }}>
+                    🛏️ {place.bedsAvailable} Beds Available {place.hasHelipad ? '• 🚁 Helipad' : ''}
+                  </div>
+                )}
+
                 <div style={{ color: '#475569', fontSize: 11, margin: '4px 0 8px 0', lineHeight: 1.3 }}>
-                  {place.detail}
+                  {place.detail || place.address}
                 </div>
 
-                <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+                <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
                   {onSelectPlaceAsStart && (
                     <button
                       type="button"
@@ -640,7 +753,7 @@ export default function MapView({
                         background: '#059669',
                         color: '#fff',
                         border: 'none',
-                        padding: '4px 6px',
+                        padding: '5px 8px',
                         borderRadius: 4,
                         fontSize: 10,
                         fontWeight: 700,
@@ -659,7 +772,7 @@ export default function MapView({
                         background: '#0284c7',
                         color: '#fff',
                         border: 'none',
-                        padding: '4px 6px',
+                        padding: '5px 8px',
                         borderRadius: 4,
                         fontSize: 10,
                         fontWeight: 700,
@@ -669,6 +782,27 @@ export default function MapView({
                       🏥 Set Hospital
                     </button>
                   )}
+                  <a
+                    href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(place.coords[0] + ',' + place.coords[1])}&travelmode=driving`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{
+                      background: '#1e293b',
+                      color: '#38bdf8',
+                      textDecoration: 'none',
+                      padding: '5px 8px',
+                      borderRadius: 4,
+                      fontSize: 10,
+                      fontWeight: 700,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      border: '1px solid #334155',
+                    }}
+                    title="Open driving navigation in Google Maps"
+                  >
+                    🗺️ Google Maps
+                  </a>
                 </div>
               </div>
             </Popup>

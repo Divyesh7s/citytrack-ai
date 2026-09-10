@@ -4,21 +4,153 @@ import {
   MapPin, ArrowRight, ShieldCheck, Zap, RefreshCw, Car, ChevronRight,
   Flame, Crosshair, HelpCircle, Activity, Volume2, VolumeX,
   Play, Pause, FastForward, Square, Radio, Compass, PhoneCall,
-  CornerUpRight, CornerUpLeft, ArrowUp, LocateFixed, Eye
+  CornerUpRight, CornerUpLeft, ArrowUp, LocateFixed, Eye, ExternalLink, Map,
+  Globe, Route
 } from 'lucide-react';
 import MapView from '../components/MapView';
 import { calculateAmbulanceRoute, fetchActiveVIPMovements, fetchNearestHospitals } from '../services/api';
 
-// Popular emergency presets in the city
+// Popular emergency presets categorized by Gujarat State regions
+const GUJARAT_EMERGENCY_PRESETS = {
+  AHMEDABAD: [
+    { name: 'Civil Hospital (Asarwa)', coords: [23.0534, 72.6025], type: 'hospital' },
+    { name: 'GMERS Sola Civil Hospital', coords: [23.0760, 72.5260], type: 'hospital' },
+    { name: 'SVP Hospital (Riverfront)', coords: [23.0185, 72.5714], type: 'hospital' },
+    { name: 'UN Mehta Heart Institute', coords: [23.0550, 72.6040], type: 'hospital' },
+    { name: 'Apollo Hospital (Bhat)', coords: [23.1110, 72.6280], type: 'hospital' },
+    { name: 'Zydus Hospital (Thaltej)', coords: [23.0645, 72.5220], type: 'hospital' },
+    { name: 'Ahmedabad Int Airport (AMD)', coords: [23.0734, 72.6266], type: 'transit' },
+    { name: 'Sarkhej Cross Road (SW Hub)', coords: [22.9850, 72.5020], type: 'emergency' },
+    { name: 'Kalupur Central Railway Station', coords: [23.0230, 72.5990], type: 'transit' },
+    { name: 'SG Highway Hotspot (Prahladnagar)', coords: [23.0120, 72.5100], type: 'emergency' },
+  ],
+  GANDHINAGAR: [
+    { name: 'Civil Hospital Gandhinagar (Sector 12)', coords: [23.2156, 72.6369], type: 'hospital' },
+    { name: 'Gandhinagar Police Station HQ (Sector 18/27)', coords: [23.2210, 72.6480], type: 'security' },
+    { name: 'Gujarat Vidhan Sabha & Sachivalaya', coords: [23.2250, 72.6580], type: 'security' },
+    { name: 'GIFT City IFSC Hub', coords: [23.1610, 72.6840], type: 'transit' },
+    { name: 'Mahatma Mandir Convention Centre', coords: [23.2150, 72.6500], type: 'security' },
+    { name: 'Koba Circle Highway Junction', coords: [23.1550, 72.6320], type: 'junction' },
+  ],
+  SURAT: [
+    { name: 'New Civil Hospital Surat (Majura Gate)', coords: [21.1780, 72.8220], type: 'hospital' },
+    { name: 'SMIMER Hospital Surat', coords: [21.1960, 72.8520], type: 'hospital' },
+    { name: 'Kiran Super Specialty Hospital', coords: [21.2260, 72.8360], type: 'hospital' },
+    { name: 'Surat International Airport (STV)', coords: [21.1140, 72.7420], type: 'transit' },
+    { name: 'Hazira Deep Port & Industrial Hub', coords: [21.1000, 72.6200], type: 'transit' },
+    { name: 'Surat Central Railway Station', coords: [21.2050, 72.8410], type: 'transit' },
+    { name: 'Vapi GIDC Trauma Hospital', coords: [20.3700, 72.9150], type: 'hospital' },
+    { name: 'Valsad Civil Hospital', coords: [20.6120, 72.9300], type: 'hospital' },
+  ],
+  VADODARA: [
+    { name: 'SSG Hospital Vadodara', coords: [22.3110, 73.1920], type: 'hospital' },
+    { name: 'Sterling Hospital (Alkapuri)', coords: [22.3180, 73.1680], type: 'hospital' },
+    { name: 'Vadodara Airport (BDQ)', coords: [22.3360, 73.2260], type: 'transit' },
+    { name: 'Vadodara Central Junction', coords: [22.3100, 73.1810], type: 'transit' },
+    { name: 'NE-1 Expressway Toll Terminal', coords: [22.3480, 73.1980], type: 'highway' },
+    { name: 'Shree Krishna Hospital (Karamsad)', coords: [22.5480, 72.9020], type: 'hospital' },
+  ],
+  RAJKOT: [
+    { name: 'AIIMS Rajkot (Khandheri)', coords: [22.3820, 70.7380], type: 'hospital' },
+    { name: 'PDU Civil Hospital Rajkot', coords: [22.2980, 70.8020], type: 'hospital' },
+    { name: 'Rajkot Int Airport (Hirasar)', coords: [22.3480, 70.9980], type: 'transit' },
+    { name: 'GG Hospital Jamnagar', coords: [22.4680, 70.0620], type: 'hospital' },
+    { name: 'Jamnagar IAF & Civil Airport', coords: [22.4650, 70.0120], type: 'transit' },
+    { name: 'Reliance Jamnagar Complex', coords: [22.3550, 69.8650], type: 'transit' },
+    { name: 'Sir T Hospital Bhavnagar', coords: [21.7680, 72.1480], type: 'hospital' },
+    { name: 'Civil Hospital Junagadh', coords: [21.5280, 70.4610], type: 'hospital' },
+  ],
+  KUTCH_NORTH: [
+    { name: 'GK General Hospital Bhuj', coords: [23.2540, 69.6640], type: 'hospital' },
+    { name: 'Bhuj Airport (BHJ)', coords: [23.2870, 69.6700], type: 'transit' },
+    { name: 'Kandla Major Port (DPA)', coords: [23.0100, 70.2200], type: 'transit' },
+    { name: 'Mundra Mega Port (APSEZ)', coords: [22.8400, 69.7000], type: 'transit' },
+    { name: 'Civil Hospital Vadnagar (Mehsana)', coords: [23.7850, 72.6350], type: 'hospital' },
+    { name: 'Palanpur Civil Trauma Hospital', coords: [24.1750, 72.4350], type: 'hospital' },
+    { name: 'Mehsana Railway Junction', coords: [23.6000, 72.3900], type: 'transit' },
+  ],
+};
+
+// Popular Long Emergency Arterial Routes across Gujarat State Metros
+const LONG_ROUTE_PRESETS = [
+  {
+    id: 'long-1',
+    name: 'Sarkhej Cross Road → Civil Hospital Asarwa (17.4 km)',
+    subtitle: 'South-West Hub to Asarwa Civil via 132ft Ring Road & Riverfront Corridor',
+    start: { name: 'Sarkhej Cross Road (SW Hub)', coords: [22.9850, 72.5020] },
+    dest: { name: 'Civil Hospital Ahmedabad (Asarwa)', coords: [23.0534, 72.6025] },
+    distanceEstimate: '17.4 km',
+    estimatedMinutes: '22 min',
+  },
+  {
+    id: 'long-2',
+    name: 'Gandhinagar Police Station → GMERS Sola Civil Hospital (22.2 km)',
+    subtitle: 'State Police Bhavan HQ down SG Highway to Sola Trauma Center',
+    start: { name: 'Gandhinagar Police Station HQ (Sector 18/27)', coords: [23.2210, 72.6480] },
+    dest: { name: 'GMERS Sola Civil Hospital (SG Highway)', coords: [23.0760, 72.5260] },
+    distanceEstimate: '22.2 km',
+    estimatedMinutes: '26 min',
+  },
+  {
+    id: 'long-3',
+    name: 'Sanand GIDC Industrial Hub → Zydus Hospital Thaltej (24.5 km)',
+    subtitle: 'Auto Manufacturing Belt to West Ahmedabad Super-Specialty',
+    start: { name: 'Sanand GIDC Industrial Gate', coords: [22.9860, 72.3800] },
+    dest: { name: 'Zydus Hospital (Thaltej)', coords: [23.0645, 72.5220] },
+    distanceEstimate: '24.5 km',
+    estimatedMinutes: '28 min',
+  },
+  {
+    id: 'long-4',
+    name: 'GIFT City Multimodal Hub → SVP Hospital Riverfront (23.8 km)',
+    subtitle: 'International Finance Zone to Sabarmati Riverfront Apex Trauma',
+    start: { name: 'GIFT City IFSC Hub', coords: [23.1610, 72.6840] },
+    dest: { name: 'SVP Hospital (Riverfront)', coords: [23.0185, 72.5714] },
+    distanceEstimate: '23.8 km',
+    estimatedMinutes: '27 min',
+  },
+];
+
+// Inter-District Apex Emergency Transfer Corridors across Gujarat State
+const INTER_DISTRICT_CORRIDORS = [
+  {
+    name: 'Vadodara SSG → Ahmedabad UN Mehta Heart (NE-1)',
+    corridorName: 'NE-1 Expressway High-Speed Corridor',
+    start: { name: 'SSG Hospital Vadodara', coords: [22.3072, 73.1812] },
+    dest: { name: 'UN Mehta Heart Institute (Asarwa)', coords: [23.0550, 72.6040] },
+    distanceEstimate: '112 km',
+  },
+  {
+    name: 'Rajkot AIIMS → Ahmedabad Civil Trauma (NH-27)',
+    corridorName: 'NH-27 Saurashtra Golden Corridor',
+    start: { name: 'AIIMS Rajkot (Khandheri)', coords: [22.3820, 70.7380] },
+    dest: { name: 'Civil Hospital Ahmedabad (Asarwa)', coords: [23.0534, 72.6025] },
+    distanceEstimate: '228 km',
+  },
+  {
+    name: 'Surat New Civil → Ahmedabad SVP Hospital (NH-48)',
+    corridorName: 'NH-48 / NE-1 South Gujarat Arterial',
+    start: { name: 'New Civil Hospital Surat', coords: [21.1780, 72.8220] },
+    dest: { name: 'SVP Hospital (Riverfront)', coords: [23.0185, 72.5714] },
+    distanceEstimate: '265 km',
+  },
+  {
+    name: 'Kutch Kandla Port → Bhuj GK General Hospital',
+    corridorName: 'NH-41 Coastal Emergency Arterial',
+    start: { name: 'Kandla Major Port (DPA)', coords: [23.0100, 70.2200] },
+    dest: { name: 'GK General Hospital Bhuj', coords: [23.2540, 69.6640] },
+    distanceEstimate: '65 km',
+  },
+];
+
+// Flattened list for backwards compatibility
 const PRESET_LOCATIONS = [
-  { name: 'Civil Hospital (Asarwa)', coords: [23.0534, 72.6025], type: 'hospital' },
-  { name: 'VS General Hospital (Ellisbridge)', coords: [23.0185, 72.5714], type: 'hospital' },
-  { name: 'Apollo International Hospital (Bhat)', coords: [23.1110, 72.6280], type: 'hospital' },
-  { name: 'SG Highway Accident Hotspot (Prahladnagar)', coords: [23.0120, 72.5100], type: 'emergency' },
-  { name: 'Ahmedabad International Airport', coords: [23.0734, 72.6266], type: 'transit' },
-  { name: 'Kalupur Central Railway Station', coords: [23.0230, 72.5990], type: 'transit' },
-  { name: 'Vastrapur Lake Junction', coords: [23.0350, 72.5300], type: 'junction' },
-  { name: 'Shahibaug Underpass', coords: [23.0600, 72.5900], type: 'junction' },
+  ...GUJARAT_EMERGENCY_PRESETS.AHMEDABAD,
+  ...GUJARAT_EMERGENCY_PRESETS.GANDHINAGAR,
+  ...GUJARAT_EMERGENCY_PRESETS.SURAT,
+  ...GUJARAT_EMERGENCY_PRESETS.VADODARA,
+  ...GUJARAT_EMERGENCY_PRESETS.RAJKOT,
+  ...GUJARAT_EMERGENCY_PRESETS.KUTCH_NORTH,
 ];
 
 /**
@@ -43,6 +175,7 @@ export default function AmbulanceRoutePlannerView() {
   const [destName, setDestName] = useState('Civil Hospital (Asarwa)');
   const [destCoords, setDestCoords] = useState([23.0534, 72.6025]);
 
+  const [activeRegionTab, setActiveRegionTab] = useState('AHMEDABAD');
   const [activeVipList, setActiveVipList] = useState([]);
   const [routeResult, setRouteResult] = useState(null);
   const [selectedRouteId, setSelectedRouteId] = useState(null);
@@ -74,7 +207,6 @@ export default function AmbulanceRoutePlannerView() {
   // Audio & Animation Refs
   const sirenAudioCtxRef = useRef(null);
   const sirenOscRef = useRef(null);
-  const animationFrameRef = useRef(null);
   const lastAnnouncedStepRef = useRef(-1);
 
   // Load active VIP movements and initial hospitals
@@ -145,9 +277,10 @@ export default function AmbulanceRoutePlannerView() {
 
       // Connect LFO for continuous siren warble
       const lfo = ctx.createOscillator();
-      lfo.frequency.value = 1.2; // 1.2 Hz cycle
+      lfo.frequency.value = 1.2;
       const lfoGain = ctx.createGain();
       lfoGain.gain.value = 180;
+
       lfo.connect(osc.frequency);
       lfo.start();
 
@@ -271,12 +404,42 @@ export default function AmbulanceRoutePlannerView() {
     }
   };
 
+  const handleSelectLongRoute = (route) => {
+    setStartName(route.start.name);
+    setStartCoords(route.start.coords);
+    setDestName(route.dest.name);
+    setDestCoords(route.dest.coords);
+    loadHospitals(route.start.coords[0], route.start.coords[1]);
+    handleCalculateRoute(route.start.coords, route.dest.coords, route.start.name, route.dest.name);
+    speakInstruction(`Long emergency corridor engaged from ${route.start.name} to ${route.dest.name}.`);
+  };
+
+  const handleSelectInterDistrictCorridor = (corridor) => {
+    setStartName(corridor.start.name);
+    setStartCoords(corridor.start.coords);
+    setDestName(corridor.dest.name);
+    setDestCoords(corridor.dest.coords);
+    loadHospitals(corridor.start.coords[0], corridor.start.coords[1]);
+    handleCalculateRoute(corridor.start.coords, corridor.dest.coords, corridor.start.name, corridor.dest.name);
+    speakInstruction(`Inter-district emergency corridor engaged from ${corridor.start.name} to ${corridor.dest.name}.`);
+  };
+
   const handleSelectHospital = (hospital) => {
     setDestName(hospital.name);
     setDestCoords(hospital.coords);
     setShowHospitalSelector(false);
     handleCalculateRoute(startCoords, hospital.coords, startName, hospital.name);
     speakInstruction(`Emergency destination updated to ${hospital.name}. Green corridor preemption requested.`);
+  };
+
+  // Open direct Google Maps Turn-by-Turn Directions in external tab/native mobile app
+  const handleOpenGoogleMaps = (customStart, customDest) => {
+    const s = customStart || startCoords;
+    const d = customDest || destCoords;
+    const originStr = encodeURIComponent(`${s[0]},${s[1]}`);
+    const destStr = encodeURIComponent(`${d[0]},${d[1]}`);
+    const googleMapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${originStr}&destination=${destStr}&travelmode=driving`;
+    window.open(googleMapsUrl, '_blank', 'noopener,noreferrer');
   };
 
   const activeRoute = routeResult?.allRoutes?.find((r) => r.id === selectedRouteId) || routeResult?.recommendedRoute;
@@ -343,49 +506,45 @@ export default function AmbulanceRoutePlannerView() {
         const nextIndex = prevIndex + 1;
 
         if (nextIndex >= totalPoints) {
-          // Arrived
+          // Reached destination
           setNavState('COMPLETED');
           setNavProgressPct(100);
           setRemainingDistanceKm(0);
           setRemainingSeconds(0);
-          setVehicleSpeedKmh(0);
-          setAmbulancePos(coords[totalPoints - 1]);
-          speakInstruction(`Arrived at ${destName}. Emergency trauma team notified.`);
-          clearInterval(timer);
+          speakInstruction(`You have arrived at ${destName}. Emergency trauma protocol standby.`);
           return prevIndex;
         }
 
-        const currentPt = coords[prevIndex];
-        const nextPt = coords[nextIndex];
-        const heading = calculateBearing(currentPt[0], currentPt[1], nextPt[0], nextPt[1]);
+        const currentPos = coords[nextIndex];
+        const nextPos = coords[Math.min(nextIndex + 1, totalPoints - 1)];
 
-        setAmbulancePos(nextPt);
-        setAmbulanceHeading(heading);
+        setAmbulancePos(currentPos);
+        setAmbulanceHeading(calculateBearing(currentPos[0], currentPos[1], nextPos[0], nextPos[1]));
 
-        const progress = Number(((nextIndex / (totalPoints - 1)) * 100).toFixed(1));
-        setNavProgressPct(progress);
+        const progress = (nextIndex / (totalPoints - 1)) * 100;
+        setNavProgressPct(Number(progress.toFixed(1)));
 
-        const remDist = Number((activeRoute.distanceKm * (1 - progress / 100)).toFixed(2));
-        setRemainingDistanceKm(Math.max(0, remDist));
+        const remainingRatio = 1 - nextIndex / (totalPoints - 1);
+        setRemainingDistanceKm(Number((activeRoute.distanceKm * remainingRatio).toFixed(2)));
+        setRemainingSeconds(Math.round(activeRoute.totalDurationMinutes * 60 * remainingRatio));
 
-        const remSec = Math.round((activeRoute.totalDurationMinutes * 60) * (1 - progress / 100));
-        setRemainingSeconds(Math.max(0, remSec));
+        const baseSpeed = 48 + (nextIndex % 5) * 4;
+        setVehicleSpeedKmh(Math.min(85, baseSpeed));
 
-        // Speed fluctuation with green corridor boost (48 - 65 km/h)
-        const speed = Math.round(52 + Math.sin(nextIndex * 0.8) * 8);
-        setVehicleSpeedKmh(speed);
+        if (steps.length > 0) {
+          const stepIndex = Math.min(
+            steps.length - 1,
+            Math.floor((nextIndex / totalPoints) * steps.length)
+          );
+          setCurrentStepIndex(stepIndex);
 
-        // Find active step
-        const stepIdx = Math.min(
-          steps.length - 1,
-          Math.floor((nextIndex / totalPoints) * steps.length)
-        );
-        setCurrentStepIndex(stepIdx);
-
-        // Announce new step if changed
-        if (stepIdx !== lastAnnouncedStepRef.current && steps[stepIdx]) {
-          lastAnnouncedStepRef.current = stepIdx;
-          speakInstruction(steps[stepIdx].instruction);
+          if (stepIndex !== lastAnnouncedStepRef.current) {
+            lastAnnouncedStepRef.current = stepIndex;
+            const step = steps[stepIndex];
+            if (step) {
+              speakInstruction(step.instruction);
+            }
+          }
         }
 
         return nextIndex;
@@ -393,50 +552,46 @@ export default function AmbulanceRoutePlannerView() {
     }, intervalMs);
 
     return () => clearInterval(timer);
-  }, [isNavigating, navState, simSpeed, activeRoute]);
+  }, [isNavigating, navState, activeRoute, simSpeed, destName]);
 
   const currentStep = activeRoute?.steps?.[currentStepIndex] || activeRoute?.steps?.[0];
 
   return (
-    <main className="content-body">
-      {/* View Header */}
-      <div className="overview-header" style={{ marginBottom: 16 }}>
+    <main className="view-container animate-fade-in" style={{ padding: '16px 24px' }}>
+      {/* Top Header & Tactical Controls */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 10 }}>
         <div>
-          <h2 style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <Navigation color="var(--brand-teal)" size={24} />
-            Ambulance Live Navigation & Route Predictor
-          </h2>
-          <p style={{ color: 'var(--text-muted)', fontSize: 13 }}>
-            Real-time GPS geolocation, turn-by-turn HUD, trauma hospital auto-selection & green signal preemption
+          <h1 className="view-title" style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 20 }}>
+            <span style={{ fontSize: 24 }}>🚑</span>
+            Gujarat State Ambulance Green Corridor & VIP Bypass Engine
+          </h1>
+          <p className="view-subtitle" style={{ fontSize: 12, color: '#94A3B8' }}>
+            100% On-Road Street Routing • VISWAS Netram Police Integration • Multi-District Emergency Corridors
           </p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          {/* Live GPS Button */}
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          {/* Geolocation Button */}
           <button
-            className={`btn-secondary ${isLocating ? 'btn-pulse' : ''}`}
+            className="btn-primary"
             onClick={handleGetLiveLocation}
             disabled={isLocating}
             style={{
-              background: liveLocation ? 'rgba(56, 189, 248, 0.15)' : 'rgba(255,255,255,0.05)',
-              border: liveLocation ? '1px solid #38BDF8' : '1px solid rgba(255,255,255,0.15)',
-              color: liveLocation ? '#38BDF8' : '#CBD5E1',
+              background: liveLocation ? 'linear-gradient(135deg, #0284C7 0%, #0369A1 100%)' : 'linear-gradient(135deg, #0D9488 0%, #059669 100%)',
+              padding: '7px 12px',
+              fontSize: 12,
             }}
-            title="Detect My Real-Time Device Location"
+            title="Detect current live GPS location"
           >
-            <LocateFixed size={15} className={isLocating ? 'spin' : ''} />
-            <span>{isLocating ? 'Acquiring GPS...' : liveLocation ? `GPS Active (±${liveLocation.accuracy}m)` : 'Use My Live Location'}</span>
+            <LocateFixed size={14} className={isLocating ? 'spin' : ''} />
+            <span>{isLocating ? 'Acquiring GPS...' : liveLocation ? 'GPS Acquired' : 'Use My GPS'}</span>
           </button>
 
-          {/* Emergency Hospitals Button */}
+          {/* Hospitals Drawer Button */}
           <button
             className="btn-secondary"
             onClick={() => setShowHospitalSelector(!showHospitalSelector)}
-            style={{
-              background: showHospitalSelector ? 'rgba(16, 185, 129, 0.2)' : 'rgba(255,255,255,0.05)',
-              border: showHospitalSelector ? '1px solid #10B981' : '1px solid rgba(255,255,255,0.15)',
-              color: '#34D399',
-            }}
+            style={{ padding: '7px 12px', fontSize: 12 }}
           >
             <Zap size={14} />
             <span>Nearest Hospitals ({hospitalsList.length})</span>
@@ -590,6 +745,26 @@ export default function AmbulanceRoutePlannerView() {
                 <span style={{ fontSize: 11 }}>{sirenEnabled ? 'Siren ON' : 'Siren'}</span>
               </button>
 
+              {/* Google Maps Live App Navigation */}
+              <button
+                className="btn-secondary"
+                onClick={() => handleOpenGoogleMaps(ambulancePos || startCoords, destCoords)}
+                style={{
+                  padding: '8px 12px',
+                  background: 'rgba(37, 99, 235, 0.25)',
+                  border: '1px solid #3B82F6',
+                  color: '#93C5FD',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  fontWeight: 600,
+                }}
+                title="Launch Live Navigation in Google Maps"
+              >
+                <ExternalLink size={14} />
+                <span>Google Maps</span>
+              </button>
+
               <button
                 className="btn-danger"
                 onClick={stopNavigation}
@@ -629,7 +804,7 @@ export default function AmbulanceRoutePlannerView() {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
             <h3 style={{ fontSize: 14, display: 'flex', alignItems: 'center', gap: 8, color: '#34D399' }}>
               <Zap size={16} />
-              Ahmedabad Emergency Hospitals & Apex Trauma Centers (Ranked by Travel Distance)
+              Gujarat Apex Hospitals & Trauma Centers (Ranked by Distance from Origin)
             </h3>
             <button
               onClick={() => setShowHospitalSelector(false)}
@@ -658,7 +833,7 @@ export default function AmbulanceRoutePlannerView() {
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                     <div>
                       <div style={{ fontWeight: 700, fontSize: 13, color: '#F8FAFC' }}>{hosp.name}</div>
-                      <div style={{ fontSize: 11, color: '#64748B' }}>{hosp.campus}</div>
+                      <div style={{ fontSize: 11, color: '#64748B' }}>{hosp.campus || hosp.address}</div>
                     </div>
                     {hosp.isNearest && (
                       <span style={{ fontSize: 9, background: '#10B981', color: '#022C22', padding: '2px 5px', borderRadius: 3, fontWeight: 800 }}>
@@ -674,9 +849,35 @@ export default function AmbulanceRoutePlannerView() {
 
                   <div style={{ marginTop: 6, display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 10 }}>
                     <span style={{ color: '#38BDF8', background: 'rgba(56, 189, 248, 0.1)', padding: '2px 6px', borderRadius: 3 }}>
-                      🛏️ {hosp.icuBedsAvailable} ICU Beds Available
+                      🛏️ {hosp.icuBedsAvailable || hosp.bedsAvailable || 80} ICU Beds Available
                     </span>
-                    <span style={{ color: '#10B981', fontWeight: 600 }}>Dispatch →</span>
+                    <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleOpenGoogleMaps(startCoords, hosp.coords);
+                        }}
+                        title="Open Route to this hospital in Google Maps"
+                        style={{
+                          background: 'rgba(59, 130, 246, 0.2)',
+                          border: '1px solid #3B82F6',
+                          color: '#93C5FD',
+                          borderRadius: 4,
+                          padding: '3px 7px',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 3,
+                          fontSize: 10,
+                          fontWeight: 600,
+                        }}
+                      >
+                        <ExternalLink size={10} />
+                        <span>Maps</span>
+                      </button>
+                      <span style={{ color: '#10B981', fontWeight: 600 }}>Dispatch →</span>
+                    </div>
                   </div>
                 </div>
               );
@@ -746,17 +947,128 @@ export default function AmbulanceRoutePlannerView() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           {/* Dispatch Origin & Destination Card */}
           <div className="card" style={{ padding: 18 }}>
-            <h3 style={{ fontSize: 14, marginBottom: 14, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 6 }}>
+              <h3 style={{ fontSize: 14, display: 'flex', alignItems: 'center', gap: 8, margin: 0 }}>
                 <Zap size={16} color="var(--brand-teal)" />
-                Ambulance Dispatch Parameters
-              </span>
+                Gujarat Emergency Dispatch Parameters
+              </h3>
+
               {liveLocation && (
                 <span style={{ fontSize: 10, color: '#38BDF8', background: 'rgba(56, 189, 248, 0.15)', padding: '2px 6px', borderRadius: 4 }}>
                   GPS: ±{liveLocation.accuracy}m
                 </span>
               )}
-            </h3>
+            </div>
+
+            {/* Region & Preset Tabs */}
+            <div style={{ display: 'flex', gap: 4, marginBottom: 14, overflowX: 'auto', paddingBottom: 4 }}>
+              {[
+                { id: 'AHMEDABAD', label: 'Ahmedabad' },
+                { id: 'GANDHINAGAR', label: 'Gandhinagar' },
+                { id: 'SURAT', label: 'Surat' },
+                { id: 'VADODARA', label: 'Vadodara' },
+                { id: 'RAJKOT', label: 'Rajkot' },
+                { id: 'KUTCH_NORTH', label: 'Kutch / North' },
+                { id: 'LONG_ROUTES', label: '🛣️ Long Routes' },
+                { id: 'INTER_DISTRICT', label: '⚡ Inter-District' },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveRegionTab(tab.id)}
+                  style={{
+                    background: activeRegionTab === tab.id ? '#0284c7' : 'rgba(255,255,255,0.05)',
+                    color: activeRegionTab === tab.id ? '#ffffff' : '#94A3B8',
+                    border: '1px solid ' + (activeRegionTab === tab.id ? '#38bdf8' : 'rgba(255,255,255,0.08)'),
+                    padding: '4px 8px',
+                    borderRadius: 4,
+                    fontSize: 11,
+                    fontWeight: activeRegionTab === tab.id ? 700 : 500,
+                    cursor: 'pointer',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {/* 1. Long Routes Presets Drawer (Requested by User) */}
+            {activeRegionTab === 'LONG_ROUTES' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 }}>
+                <div style={{ fontSize: 11, color: '#38BDF8', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 5 }}>
+                  <Route size={13} />
+                  <span>Cross-City & Long-Distance Emergency Corridors:</span>
+                </div>
+                {LONG_ROUTE_PRESETS.map((lr) => (
+                  <div
+                    key={lr.id}
+                    onClick={() => handleSelectLongRoute(lr)}
+                    style={{
+                      background: 'rgba(2, 132, 199, 0.12)',
+                      border: '1px solid rgba(56, 189, 248, 0.35)',
+                      borderRadius: 6,
+                      padding: '8px 12px',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      transition: 'all 0.2s',
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: 12, fontWeight: 700, color: '#F8FAFC' }}>
+                        {lr.name}
+                      </div>
+                      <div style={{ fontSize: 10, color: '#94A3B8', marginTop: 2 }}>
+                        {lr.subtitle} • ⏱️ ~{lr.estimatedMinutes}
+                      </div>
+                    </div>
+                    <span style={{ fontSize: 11, color: '#38BDF8', fontWeight: 800, whiteSpace: 'nowrap' }}>
+                      Dispatch →
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* 2. Special Inter-District Corridors Selector */}
+            {activeRegionTab === 'INTER_DISTRICT' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 }}>
+                <div style={{ fontSize: 11, color: '#38BDF8', fontWeight: 600 }}>
+                  High-Speed State Expressways & Inter-City Emergency Corridors:
+                </div>
+                {INTER_DISTRICT_CORRIDORS.map((corridor, cIdx) => (
+                  <div
+                    key={`corridor-${cIdx}`}
+                    onClick={() => handleSelectInterDistrictCorridor(corridor)}
+                    style={{
+                      background: 'rgba(2, 132, 199, 0.1)',
+                      border: '1px solid rgba(56, 189, 248, 0.3)',
+                      borderRadius: 6,
+                      padding: '8px 10px',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      transition: 'all 0.2s',
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: 12, fontWeight: 700, color: '#F8FAFC' }}>
+                        {corridor.name}
+                      </div>
+                      <div style={{ fontSize: 10, color: '#94A3B8', marginTop: 2 }}>
+                        🛣️ {corridor.corridorName} • ~{corridor.distanceEstimate}
+                      </div>
+                    </div>
+                    <span style={{ fontSize: 11, color: '#38BDF8', fontWeight: 700 }}>
+                      Engage →
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               {/* Origin */}
@@ -773,25 +1085,28 @@ export default function AmbulanceRoutePlannerView() {
                   placeholder="Enter starting location..."
                 />
                 {/* Quick presets for Start */}
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
-                  {PRESET_LOCATIONS.slice(4, 8).map((p, idx) => (
-                    <button
-                      key={`p-start-${idx}`}
-                      onClick={() => handleSelectPreset(p, 'start')}
-                      style={{
-                        padding: '3px 8px',
-                        fontSize: 10,
-                        background: startName === p.name ? 'rgba(13, 148, 136, 0.3)' : 'rgba(255,255,255,0.05)',
-                        border: startName === p.name ? '1px solid #0D9488' : '1px solid rgba(255,255,255,0.1)',
-                        borderRadius: 4,
-                        color: '#CBD5E1',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      {p.name.split('(')[0]}
-                    </button>
-                  ))}
-                </div>
+                {activeRegionTab !== 'INTER_DISTRICT' && activeRegionTab !== 'LONG_ROUTES' && (
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
+                    {(GUJARAT_EMERGENCY_PRESETS[activeRegionTab] || []).slice(4).map((p, idx) => (
+                      <button
+                        key={`p-start-${idx}`}
+                        type="button"
+                        onClick={() => handleSelectPreset(p, 'start')}
+                        style={{
+                          padding: '3px 8px',
+                          fontSize: 10,
+                          background: startName === p.name ? 'rgba(13, 148, 136, 0.3)' : 'rgba(255,255,255,0.05)',
+                          border: startName === p.name ? '1px solid #0D9488' : '1px solid rgba(255,255,255,0.1)',
+                          borderRadius: 4,
+                          color: '#CBD5E1',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {p.name.split('(')[0]}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Destination */}
@@ -808,54 +1123,55 @@ export default function AmbulanceRoutePlannerView() {
                   placeholder="Enter destination hospital..."
                 />
                 {/* Quick presets for Destination */}
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
-                  {PRESET_LOCATIONS.slice(0, 4).map((p, idx) => (
-                    <button
-                      key={`p-dest-${idx}`}
-                      onClick={() => handleSelectPreset(p, 'dest')}
-                      style={{
-                        padding: '3px 8px',
-                        fontSize: 10,
-                        background: destName === p.name ? 'rgba(56, 189, 248, 0.3)' : 'rgba(255,255,255,0.05)',
-                        border: destName === p.name ? '1px solid #38BDF8' : '1px solid rgba(255,255,255,0.1)',
-                        borderRadius: 4,
-                        color: '#CBD5E1',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      {p.name.split('(')[0]}
-                    </button>
-                  ))}
-                </div>
+                {activeRegionTab !== 'INTER_DISTRICT' && activeRegionTab !== 'LONG_ROUTES' && (
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
+                    {(GUJARAT_EMERGENCY_PRESETS[activeRegionTab] || []).slice(0, 4).map((p, idx) => (
+                      <button
+                        key={`p-dest-${idx}`}
+                        type="button"
+                        onClick={() => handleSelectPreset(p, 'dest')}
+                        style={{
+                          padding: '3px 8px',
+                          fontSize: 10,
+                          background: destName === p.name ? 'rgba(56, 189, 248, 0.3)' : 'rgba(255,255,255,0.05)',
+                          border: destName === p.name ? '1px solid #38BDF8' : '1px solid rgba(255,255,255,0.1)',
+                          borderRadius: 4,
+                          color: '#CBD5E1',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {p.name.split('(')[0]}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
-              {/* Action Buttons: Find Best Route + Start Live Navigation */}
-              <div style={{ display: 'flex', gap: 10, marginTop: 6 }}>
+              {/* Action Buttons: Find Best Route + Start Live Navigation + Navigate with Google Maps */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 10, marginTop: 8 }}>
                 <button 
                   className="btn-primary" 
                   onClick={() => handleCalculateRoute()}
                   disabled={isCalculating}
                   style={{
-                    flex: 1,
-                    padding: '12px 16px',
-                    fontSize: 13,
+                    padding: '12px 14px',
+                    fontSize: 12,
                     fontWeight: 600,
                     background: 'linear-gradient(135deg, #0D9488 0%, #059669 100%)',
                     boxShadow: '0 4px 15px rgba(13, 148, 136, 0.3)',
                     justifyContent: 'center',
                   }}
                 >
-                  <Navigation size={16} className={isCalculating ? 'spin' : ''} />
-                  <span>{isCalculating ? 'Computing Optimal Path...' : 'Recalculate Routes'}</span>
+                  <Navigation size={15} className={isCalculating ? 'spin' : ''} />
+                  <span>{isCalculating ? 'Computing...' : 'Recalculate'}</span>
                 </button>
 
                 <button 
                   className="btn-primary" 
                   onClick={isNavigating ? stopNavigation : startNavigation}
                   style={{
-                    flex: 1,
-                    padding: '12px 16px',
-                    fontSize: 13,
+                    padding: '12px 14px',
+                    fontSize: 12,
                     fontWeight: 700,
                     background: isNavigating 
                       ? 'linear-gradient(135deg, #BE123C 0%, #9F1239 100%)' 
@@ -866,15 +1182,38 @@ export default function AmbulanceRoutePlannerView() {
                 >
                   {isNavigating ? (
                     <>
-                      <Square size={16} />
-                      <span>Stop Navigation</span>
+                      <Square size={15} />
+                      <span>Stop Simulation</span>
                     </>
                   ) : (
                     <>
-                      <Play size={16} />
-                      <span>Start Live Navigation</span>
+                      <Play size={15} />
+                      <span>Live Simulation</span>
                     </>
                   )}
+                </button>
+
+                <button
+                  className="btn-secondary"
+                  onClick={() => handleOpenGoogleMaps()}
+                  title="Launch Turn-by-Turn Driving Directions in Google Maps"
+                  style={{
+                    padding: '12px 14px',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    background: 'linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%)',
+                    border: '1px solid #3B82F6',
+                    color: '#FFFFFF',
+                    boxShadow: '0 4px 15px rgba(37, 99, 235, 0.35)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <ExternalLink size={15} />
+                  <span>Google Maps</span>
                 </button>
               </div>
             </div>
@@ -889,7 +1228,7 @@ export default function AmbulanceRoutePlannerView() {
                   Turn-by-Turn Navigation Instructions ({activeRoute.steps.length} Steps)
                 </h3>
                 <span style={{ fontSize: 11, color: '#10B981' }}>
-                  🟢 Green Corridor Preempted
+                  🟢 100% On-Road Green Corridor
                 </span>
               </div>
 
@@ -1008,6 +1347,30 @@ export default function AmbulanceRoutePlannerView() {
                         </div>
 
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleOpenGoogleMaps();
+                            }}
+                            title="Open this route in Google Maps"
+                            style={{
+                              background: 'rgba(59, 130, 246, 0.15)',
+                              border: '1px solid #3B82F6',
+                              color: '#93C5FD',
+                              borderRadius: 4,
+                              padding: '2px 6px',
+                              cursor: 'pointer',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 3,
+                              fontSize: 10,
+                              fontWeight: 600,
+                            }}
+                          >
+                            <ExternalLink size={10} />
+                            <span>Maps</span>
+                          </button>
                           {route.isVipAffected ? (
                             <span style={{ fontSize: 11, color: '#F43F5E', background: 'rgba(225, 29, 72, 0.15)', padding: '2px 6px', borderRadius: 4, display: 'flex', alignItems: 'center', gap: 4 }}>
                               <ShieldAlert size={12} /> VIP Blocked
@@ -1097,7 +1460,7 @@ export default function AmbulanceRoutePlannerView() {
                 handleCalculateRoute(startCoords, place.coords, startName, place.name);
               }}
               center={ambulancePos || startCoords}
-              zoom={13}
+              zoom={12}
             />
           </div>
         </div>
@@ -1105,4 +1468,3 @@ export default function AmbulanceRoutePlannerView() {
     </main>
   );
 }
-

@@ -44,8 +44,8 @@ async function runTests() {
     affectedRoads: ['Airport Road', 'Indira Bridge', 'Shahibaug Underpass'],
     routeCoords: [
       [23.0734, 72.6266],
-      [23.0650, 72.6150],
-      [23.0580, 72.6080],
+      [23.0650, 72.6000],
+      [23.0600, 72.5900],
       [23.0534, 72.6025],
     ],
     corridorRadiusMeters: 400,

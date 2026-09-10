@@ -18,7 +18,7 @@ import { Analytics } from './models/Analytics.js';
 import { VIPMovement } from './models/VIPMovement.js';
 import { MissingPerson } from './models/MissingPerson.js';
 import { hashPassword, verifyPassword, generateToken, verifyToken } from './auth.js';
-import { calculateAmbulanceRouting, getNearestHospitals, CITY_EMERGENCY_HOSPITALS } from './routing.js';
+import { calculateAmbulanceRouting, getNearestHospitals, CITY_EMERGENCY_HOSPITALS, GUJARAT_EMERGENCY_HOSPITALS, findRoadGraphRoute } from './routing.js';
 import { store } from './store.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -963,7 +963,21 @@ app.get('/api/tracking', async (req, res) => {
         };
       });
 
-      const route = enrichedHistory.map((h) => h.coords);
+      let onRoadRoute = [];
+      for (let i = 0; i < enrichedHistory.length - 1; i++) {
+        const p1 = enrichedHistory[i].coords;
+        const p2 = enrichedHistory[i + 1].coords;
+        const segment = findRoadGraphRoute(p1, p2);
+        if (i === 0) {
+          onRoadRoute = segment.coordinates;
+        } else {
+          onRoadRoute = onRoadRoute.concat(segment.coordinates.slice(1));
+        }
+      }
+      if (onRoadRoute.length === 0) {
+        onRoadRoute = enrichedHistory.map((h) => h.coords);
+      }
+      const route = onRoadRoute;
 
       if (!profile) {
         profile = {
