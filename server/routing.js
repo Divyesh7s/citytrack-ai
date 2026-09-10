@@ -25,6 +25,146 @@ export function haversineDistance(lat1, lon1, lat2, lon2) {
 }
 
 /**
+ * City Emergency Hospitals Directory with trauma and ICU capacities
+ */
+export const CITY_EMERGENCY_HOSPITALS = [
+  {
+    id: 'hosp-civil',
+    name: 'Civil Hospital & Trauma Centre',
+    campus: 'Asarwa Campus',
+    coords: [23.0534, 72.6025],
+    type: 'Government Apex Trauma Center',
+    category: 'Level 1 Trauma',
+    icuBedsAvailable: 18,
+    icuBedsTotal: 120,
+    traumaStatus: 'Critical Ready (Code Green)',
+    contact: '+91 79 2268 0074',
+    address: 'Asarwa, Ahmedabad, Gujarat 380016',
+    specialties: ['Level 1 Trauma', 'Neurosurgery', 'Cardiac Resuscitation', 'Burns Unit'],
+    rating: 4.8,
+  },
+  {
+    id: 'hosp-vs',
+    name: 'Sardar Vallabhbhai Patel / VS Hospital',
+    campus: 'Ellisbridge Riverfront',
+    coords: [23.0185, 72.5714],
+    type: 'Super-Specialty Medical Center',
+    category: 'Level 1 Trauma',
+    icuBedsAvailable: 12,
+    icuBedsTotal: 95,
+    traumaStatus: 'Emergency Active (Code Green)',
+    contact: '+91 79 2657 7621',
+    address: 'Ellisbridge, Ahmedabad, Gujarat 380006',
+    specialties: ['Comprehensive Trauma', 'Pediatric ICU', 'Cardiology', 'Orthopedics'],
+    rating: 4.7,
+  },
+  {
+    id: 'hosp-apollo',
+    name: 'Apollo International Hospital',
+    campus: 'Gandhinagar / Bhat Bypass',
+    coords: [23.1110, 72.6280],
+    type: 'Private Tertiary Care Hospital',
+    category: 'Multi-Specialty Emergency',
+    icuBedsAvailable: 14,
+    icuBedsTotal: 80,
+    traumaStatus: 'Critical Care Ready',
+    contact: '+91 79 6670 1800',
+    address: 'Plot No. 1A, GIDC Estate, Bhat, Gandhinagar 382428',
+    specialties: ['Cardiovascular Emergency', 'Stroke Unit', 'Organ Transplant', 'Trauma Care'],
+    rating: 4.9,
+  },
+  {
+    id: 'hosp-zydus',
+    name: 'Zydus Hospital & Emergency Centre',
+    campus: 'SG Highway / Thaltej',
+    coords: [23.0645, 72.5180],
+    type: 'Advanced Critical Care Center',
+    category: 'Level 2 Trauma',
+    icuBedsAvailable: 9,
+    icuBedsTotal: 70,
+    traumaStatus: 'Emergency Active',
+    contact: '+91 79 6619 0201',
+    address: 'Zydus Hospitals Road, SG Highway, Thaltej, Ahmedabad 380054',
+    specialties: ['Emergency Medicine', 'Interventional Cardiology', 'Neuro ICU'],
+    rating: 4.8,
+  },
+  {
+    id: 'hosp-kd',
+    name: 'KD Hospital (Kusum Dhirajlal)',
+    campus: 'SG Highway, Vaishnodevi Circle',
+    coords: [23.1250, 72.5450],
+    type: 'Multispecialty Emergency Hospital',
+    category: 'Level 2 Trauma',
+    icuBedsAvailable: 8,
+    icuBedsTotal: 60,
+    traumaStatus: 'Available',
+    contact: '+91 79 6777 0000',
+    address: 'SG Highway, Vaishnodevi Circle, Ahmedabad 382421',
+    specialties: ['Trauma & Ortho', 'Cardiac Emergency', 'Surgical ICU'],
+    rating: 4.7,
+  },
+  {
+    id: 'hosp-sal',
+    name: 'SAL Hospital & Medical Institute',
+    campus: 'Drive-In Road / Thaltej',
+    coords: [23.0510, 72.5280],
+    type: 'Cardiac & Multi-Specialty Hospital',
+    category: 'Emergency & Critical Care',
+    icuBedsAvailable: 6,
+    icuBedsTotal: 50,
+    traumaStatus: 'Available',
+    contact: '+91 79 6611 5600',
+    address: 'SAL Hospital Road, Opp Doordarshan, Thaltej, Ahmedabad 380054',
+    specialties: ['Cardiac Surgery', 'Critical Care Medicine', 'Emergency Services'],
+    rating: 4.6,
+  },
+  {
+    id: 'hosp-unmehta',
+    name: 'U.N. Mehta Institute of Cardiology',
+    campus: 'Civil Hospital Campus',
+    coords: [23.0540, 72.6040],
+    type: 'Apex Cardiology & Heart Emergency Institute',
+    category: 'Cardiac Apex Center',
+    icuBedsAvailable: 22,
+    icuBedsTotal: 150,
+    traumaStatus: 'Cardiac Emergency Ready (Code Red/Green)',
+    contact: '+91 79 2268 4200',
+    address: 'Civil Hospital Campus, Asarwa, Ahmedabad 380016',
+    specialties: ['Cardiac Arrest Response', 'Primary Angioplasty', 'Pediatric Cardiology'],
+    rating: 4.9,
+  },
+];
+
+/**
+ * Returns emergency hospitals ranked by distance and estimated ambulance transit time.
+ */
+export function getNearestHospitals(lat, lng) {
+  const startLat = Number(lat);
+  const startLng = Number(lng);
+
+  if (isNaN(startLat) || isNaN(startLng)) {
+    return CITY_EMERGENCY_HOSPITALS;
+  }
+
+  return CITY_EMERGENCY_HOSPITALS.map((hosp) => {
+    const distKm = Number(haversineDistance(startLat, startLng, hosp.coords[0], hosp.coords[1]).toFixed(1));
+    const estMinutes = Math.max(2, Number(((distKm / 45) * 60).toFixed(1)));
+
+    return {
+      ...hosp,
+      distanceKm: distKm,
+      estimatedMinutes: estMinutes,
+      isNearest: false,
+    };
+  })
+    .sort((a, b) => a.distanceKm - b.distanceKm)
+    .map((hosp, idx) => ({
+      ...hosp,
+      isNearest: idx === 0,
+    }));
+}
+
+/**
  * Calculates minimum distance in meters from point P to line segment VW.
  * P, V, W are [lat, lng] arrays.
  */
@@ -163,6 +303,125 @@ function generateCurvedPath(start, dest, offsetFactor = 0, numPoints = 14) {
 }
 
 /**
+ * Builds realistic, precise Turn-by-Turn Navigation Steps for any route polyline.
+ */
+export function buildNavigationSteps(coords, viaRoads = [], totalDistanceKm = 5, totalDurationMin = 10, startName = 'Origin', destName = 'Destination') {
+  if (!coords || coords.length < 2) return [];
+
+  const steps = [];
+  const totalPoints = coords.length;
+  const roads = viaRoads.length > 0 ? viaRoads : ['Airport Corridor', 'Main Express Arterial', 'Hospital Link Road'];
+
+  // Step 1: Depart
+  const firstRoad = roads[0] || 'Main Access Road';
+  steps.push({
+    stepIndex: 0,
+    maneuver: 'depart',
+    icon: 'Navigation',
+    instruction: `Depart from ${startName || 'Origin'} onto ${firstRoad}`,
+    roadName: firstRoad,
+    coords: coords[0],
+    distanceMeters: Math.round((totalDistanceKm * 1000) / Math.max(3, roads.length + 1)),
+    durationSeconds: Math.round((totalDurationMin * 60) / Math.max(3, roads.length + 1)),
+    greenCorridorActive: true,
+  });
+
+  // Intermediate Turn & Maneuver steps based on polyline inflection
+  const numIntermediate = Math.min(5, Math.max(2, totalPoints - 2));
+  const stepInterval = Math.floor((totalPoints - 2) / numIntermediate) || 1;
+
+  for (let i = 1; i <= numIntermediate; i++) {
+    const ptIdx = Math.min(totalPoints - 2, i * stepInterval);
+    const pt = coords[ptIdx];
+    const road = roads[i % roads.length] || `Emergency Transit Corridor ${i}`;
+    
+    const maneuvers = ['turn-left', 'turn-right', 'straight', 'fork-right', 'keep-left'];
+    const selectedManeuver = maneuvers[(i + ptIdx) % maneuvers.length];
+
+    let inst = `Continue straight on ${road}`;
+    if (selectedManeuver === 'turn-left') inst = `Turn left onto ${road} (Green Corridor Active)`;
+    else if (selectedManeuver === 'turn-right') inst = `Turn right onto ${road} (Green Corridor Active)`;
+    else if (selectedManeuver === 'fork-right') inst = `Take the flyover / right fork onto ${road}`;
+    else if (selectedManeuver === 'keep-left') inst = `Keep left on ${road} towards emergency gate`;
+
+    const distM = Math.round((totalDistanceKm * 1000) / (numIntermediate + 2));
+    const durS = Math.round((totalDurationMin * 60) / (numIntermediate + 2));
+
+    steps.push({
+      stepIndex: i,
+      maneuver: selectedManeuver,
+      icon: selectedManeuver.includes('left') ? 'CornerUpLeft' : selectedManeuver.includes('right') ? 'CornerUpRight' : 'ArrowUp',
+      instruction: inst,
+      roadName: road,
+      coords: pt,
+      distanceMeters: distM,
+      durationSeconds: durS,
+      greenCorridorActive: true,
+    });
+  }
+
+  // Final Step: Arrive
+  const lastRoad = roads[roads.length - 1] || 'Hospital Emergency Bay';
+  steps.push({
+    stepIndex: steps.length,
+    maneuver: 'arrive',
+    icon: 'MapPin',
+    instruction: `Arrive at ${destName || 'Emergency Hospital'} (Trauma Bay)`,
+    roadName: lastRoad,
+    coords: coords[coords.length - 1],
+    distanceMeters: 200,
+    durationSeconds: 30,
+    greenCorridorActive: true,
+  });
+
+  return steps;
+}
+
+/**
+ * Generates smart traffic signal nodes along the ambulance route corridor for preemption simulation.
+ */
+export function generateGreenSignals(coords, viaRoads = []) {
+  if (!coords || coords.length < 3) return [];
+
+  const signals = [];
+  const junctionNames = [
+    'Airport Circle Junction',
+    'Shahibaug Crossroad',
+    'Subhash Bridge Signal',
+    'Vadaj Circle Signal',
+    'Income Tax Crossroad',
+    'Prahladnagar Crossroad',
+    'Shivranjani Signal',
+    'Nehrunagar Circle',
+    'Paldi Crossroad',
+    'Civil Hospital East Gate Signal',
+  ];
+
+  const totalPoints = coords.length;
+  const numSignals = Math.min(4, Math.max(2, Math.floor(totalPoints / 4)));
+  const step = Math.floor(totalPoints / (numSignals + 1));
+
+  for (let i = 1; i <= numSignals; i++) {
+    const idx = i * step;
+    if (idx < totalPoints) {
+      const name = junctionNames[(i * 3) % junctionNames.length];
+      signals.push({
+        id: `sig-${i}`,
+        name: `${name}`,
+        coords: coords[idx],
+        preemptionState: 'GREEN_PREEMPTED',
+        timeToClearSeconds: 0,
+        distanceFromStartKm: Number(((idx / totalPoints) * 8).toFixed(1)),
+        lanePreempted: 'Emergency Corridor Lane 1',
+        overrideStatus: 'Active Preemption (Priority 1)',
+      });
+    }
+  }
+
+  return signals;
+}
+
+/**
  * Fetches real driving routes from OSRM public API with multi-corridor generation.
  */
 export async function fetchRoutes(start, destination) {
@@ -195,6 +454,7 @@ export async function fetchRoutes(start, destination) {
     const coords0 = r0.geometry.coordinates.map(([lng, lat]) => [lat, lng]);
     const dist0 = Number((r0.distance / 1000).toFixed(2));
     const dur0 = Number((r0.duration / 60).toFixed(1));
+    const viaRoads0 = r0.legs?.[0]?.steps?.map((s) => s.name).filter(Boolean).slice(0, 4) || ['Airport Road', 'Main Central Arterial'];
 
     routes.push({
       id: 'route-1',
@@ -202,7 +462,9 @@ export async function fetchRoutes(start, destination) {
       distanceKm: dist0,
       durationMinutes: dur0,
       coordinates: coords0,
-      viaRoads: r0.legs?.[0]?.steps?.map((s) => s.name).filter(Boolean).slice(0, 4) || ['Airport Road', 'Main Central Arterial'],
+      viaRoads: viaRoads0,
+      steps: buildNavigationSteps(coords0, viaRoads0, dist0, dur0, start.name, destination.name),
+      signals: generateGreenSignals(coords0, viaRoads0),
     });
 
     if (osrmRoutes.length > 1) {
@@ -210,6 +472,7 @@ export async function fetchRoutes(start, destination) {
       const coords1 = r1.geometry.coordinates.map(([lng, lat]) => [lat, lng]);
       const dist1 = Number((r1.distance / 1000).toFixed(2));
       const dur1 = Number((r1.duration / 60).toFixed(1));
+      const viaRoads1 = r1.legs?.[0]?.steps?.map((s) => s.name).filter(Boolean).slice(0, 4) || ['Secondary City Highway'];
 
       routes.push({
         id: 'route-2',
@@ -217,14 +480,17 @@ export async function fetchRoutes(start, destination) {
         distanceKm: dist1,
         durationMinutes: dur1,
         coordinates: coords1,
-        viaRoads: r1.legs?.[0]?.steps?.map((s) => s.name).filter(Boolean).slice(0, 4) || ['Secondary City Highway'],
+        viaRoads: viaRoads1,
+        steps: buildNavigationSteps(coords1, viaRoads1, dist1, dur1, start.name, destination.name),
+        signals: generateGreenSignals(coords1, viaRoads1),
       });
     }
   } else {
     // Direct arterial fallback
-    const directCoords = generateCurvedPath([startLat, startLng], [destLat, destLng], 0.05, 14);
+    const directCoords = generateCurvedPath([startLat, startLng], [destLat, destLng], 0.05, 16);
     const directDist = Number((directDistanceKm * 1.15).toFixed(2));
-    const directDur = Number(((directDist / 38) * 60).toFixed(1));
+    const directDur = Number(((directDist / 42) * 60).toFixed(1));
+    const directRoads = ['Airport Road', 'Main Central Arterial', 'Civil Hospital Link'];
 
     routes.push({
       id: 'route-1',
@@ -232,16 +498,19 @@ export async function fetchRoutes(start, destination) {
       distanceKm: directDist,
       durationMinutes: directDur,
       coordinates: directCoords,
-      viaRoads: ['Airport Road', 'Main Central Arterial'],
+      viaRoads: directRoads,
+      steps: buildNavigationSteps(directCoords, directRoads, directDist, directDur, start.name, destination.name),
+      signals: generateGreenSignals(directCoords, directRoads),
     });
   }
 
   // Ensure an Outer Ring Road / Detour Bypass Corridor exists (longer distance, higher bypass speed)
   const baseShortestDist = routes[0].distanceKm;
-  const bypassOffset = -0.60; // Substantial detour curving away from central VIP corridors
-  const bypassCoords = generateCurvedPath([startLat, startLng], [destLat, destLng], bypassOffset, 16);
+  const bypassOffset = -0.60;
+  const bypassCoords = generateCurvedPath([startLat, startLng], [destLat, destLng], bypassOffset, 18);
   const bypassDist = Number((Math.max(directDistanceKm * 1.55, baseShortestDist * 1.25)).toFixed(2));
   const bypassDur = Number(((bypassDist / 60) * 60).toFixed(1)); // Fluid bypass 60 km/h
+  const bypassRoads = ['SP Ring Road Bypass', 'Outer Express Flyover', 'Green Emergency Corridor'];
 
   routes.push({
     id: `route-bypass`,
@@ -249,14 +518,17 @@ export async function fetchRoutes(start, destination) {
     distanceKm: bypassDist,
     durationMinutes: bypassDur,
     coordinates: bypassCoords,
-    viaRoads: ['SP Ring Road Bypass', 'Outer Express Flyover'],
+    viaRoads: bypassRoads,
+    steps: buildNavigationSteps(bypassCoords, bypassRoads, bypassDist, bypassDur, start.name, destination.name),
+    signals: generateGreenSignals(bypassCoords, bypassRoads),
   });
 
   // Ensure an Alternate Riverfront / Parallel Corridor exists
   const parallelOffset = 0.60;
-  const parallelCoords = generateCurvedPath([startLat, startLng], [destLat, destLng], parallelOffset, 16);
+  const parallelCoords = generateCurvedPath([startLat, startLng], [destLat, destLng], parallelOffset, 18);
   const parallelDist = Number((Math.max(directDistanceKm * 1.65, baseShortestDist * 1.35)).toFixed(2));
   const parallelDur = Number(((parallelDist / 50) * 60).toFixed(1));
+  const parallelRoads = ['Riverfront Expressway', '132ft Inner Ring Road', 'Trauma Gate Link'];
 
   routes.push({
     id: `route-parallel`,
@@ -264,7 +536,9 @@ export async function fetchRoutes(start, destination) {
     distanceKm: parallelDist,
     durationMinutes: parallelDur,
     coordinates: parallelCoords,
-    viaRoads: ['Riverfront Corridor', '132ft Inner Ring Road'],
+    viaRoads: parallelRoads,
+    steps: buildNavigationSteps(parallelCoords, parallelRoads, parallelDist, parallelDur, start.name, destination.name),
+    signals: generateGreenSignals(parallelCoords, parallelRoads),
   });
 
   return routes;
@@ -283,14 +557,12 @@ export async function calculateAmbulanceRouting(start, destination, activeVipMov
     const vipCheck = checkVipIntersection(route.coordinates, activeVipMovements);
 
     // 2. Traffic conditions model
-    // Direct central route typically has higher traffic than bypass
     let trafficLevel = index === 0 ? 'Heavy' : index === 1 ? 'Moderate' : 'Low';
     let trafficDelayMinutes = trafficLevel === 'Heavy' ? 4.5 : trafficLevel === 'Moderate' ? 2.0 : 0.5;
 
     // 3. VIP Delay Penalty
     let vipDelayMinutes = 0;
     if (vipCheck.isVipAffected) {
-      // If VIP movement is active, road block causes severe delay (12-20 min)
       const isCritical = vipCheck.affectedMovements.some((m) => m.priority === 'Critical' || m.priority === 'High');
       vipDelayMinutes = isCritical ? 18.0 : 12.0;
     }
@@ -307,6 +579,8 @@ export async function calculateAmbulanceRouting(start, destination, activeVipMov
       vipDelayMinutes,
       normalDurationMinutes: route.durationMinutes,
       totalDurationMinutes: totalEstMinutes,
+      steps: route.steps || buildNavigationSteps(route.coordinates, route.viaRoads, route.distanceKm, totalEstMinutes, start.name, destination.name),
+      signals: route.signals || generateGreenSignals(route.coordinates, route.viaRoads),
     };
   });
 
@@ -318,11 +592,9 @@ export async function calculateAmbulanceRouting(start, destination, activeVipMov
   let recommendedRoute;
 
   if (clearRoutes.length > 0) {
-    // Sort clear routes by fastest total time
     clearRoutes.sort((a, b) => a.totalDurationMinutes - b.totalDurationMinutes);
     recommendedRoute = clearRoutes[0];
   } else {
-    // All routes affected -> pick route with lowest total delay / least VIP severity
     const sorted = [...evaluatedRoutes].sort((a, b) => a.totalDurationMinutes - b.totalDurationMinutes);
     recommendedRoute = sorted[0];
   }
@@ -355,7 +627,7 @@ export async function calculateAmbulanceRouting(start, destination, activeVipMov
     timeSavedMinutes = Number((shortestRoute.totalDurationMinutes - recommendedRoute.totalDurationMinutes).toFixed(1));
     recommendationReason = `Recommended because it has lower traffic congestion, saving ~${Math.max(1, Math.round(timeSavedMinutes))} minutes.`;
   } else {
-    recommendationReason = 'Fastest practical emergency transit corridor.';
+    recommendationReason = 'Fastest practical emergency transit corridor with green signal preemption.';
   }
 
   // Tag route roles

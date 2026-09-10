@@ -202,6 +202,19 @@ export async function calculateAmbulanceRoute(start, destination) {
   return data;
 }
 
+export async function fetchNearestHospitals(lat = null, lng = null) {
+  let url = `${API_BASE}/ambulance/nearest-hospitals`;
+  if (lat && lng) {
+    url += `?lat=${lat}&lng=${lng}`;
+  }
+  const res = await fetch(url, { headers: getAuthHeaders() });
+  const data = await res.json();
+  if (!res.ok || !data.success) {
+    throw new Error(data.error || 'Failed to fetch emergency hospitals');
+  }
+  return data.hospitals || [];
+}
+
 // ----------------------------------------------------
 // Application Data Endpoints
 // ----------------------------------------------------

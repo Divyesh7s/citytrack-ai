@@ -47,12 +47,14 @@ const TILE_PROVIDERS = {
   },
 };
 
-// Dynamic map controller to pan/fit bounds to route or active checkpoint
-function MapBoundsController({ route, activeCoords }) {
+// Dynamic map controller to pan/fit bounds to route or active checkpoint / live ambulance tracking
+function MapBoundsController({ route, activeCoords, ambulanceLivePosition, followVehicle }) {
   const map = useMap();
 
   useEffect(() => {
-    if (activeCoords && Array.isArray(activeCoords) && activeCoords.length === 2) {
+    if (followVehicle && ambulanceLivePosition && Array.isArray(ambulanceLivePosition)) {
+      map.panTo(ambulanceLivePosition, { animate: true, duration: 0.4 });
+    } else if (activeCoords && Array.isArray(activeCoords) && activeCoords.length === 2) {
       map.flyTo(activeCoords, Math.max(map.getZoom(), 14), { duration: 0.6 });
     } else if (route && route.length > 1) {
       try {
@@ -64,7 +66,7 @@ function MapBoundsController({ route, activeCoords }) {
     } else if (route && route.length === 1) {
       map.flyTo(route[0], 14, { duration: 0.6 });
     }
-  }, [route, activeCoords, map]);
+  }, [route, activeCoords, ambulanceLivePosition, followVehicle, map]);
 
   return null;
 }
@@ -80,6 +82,116 @@ function MapClickHandler({ onMapClick }) {
   });
   return null;
 }
+
+// Custom DivIcon for Live Ambulance Vehicle with Siren Glow Pulse
+const createAmbulanceIcon = (heading = 0) => {
+  return L.divIcon({
+    className: 'citytrack-ambulance-pin',
+    html: `
+      <div style="
+        position: relative;
+        width: 44px;
+        height: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      ">
+        <div style="
+          position: absolute;
+          width: 100%;
+          height: 100%;
+          border-radius: 50%;
+          background: rgba(16, 185, 129, 0.4);
+          animation: ping 1.2s cubic-bezier(0, 0, 0.2, 1) infinite;
+          border: 2px solid #10B981;
+        "></div>
+        <div style="
+          width: 34px;
+          height: 34px;
+          border-radius: 50%;
+          background: #022c22;
+          border: 2px solid #10B981;
+          box-shadow: 0 0 16px rgba(16, 185, 129, 0.9), 0 0 6px #34D399;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 18px;
+          transform: rotate(${heading}deg);
+          transition: transform 0.2s ease;
+        ">
+          🚑
+        </div>
+      </div>
+    `,
+    iconSize: [44, 44],
+    iconAnchor: [22, 22],
+  });
+};
+
+// Custom DivIcon for User Live GPS Location
+const createLiveLocationIcon = () => {
+  return L.divIcon({
+    className: 'citytrack-live-location-pin',
+    html: `
+      <div style="
+        position: relative;
+        width: 32px;
+        height: 32px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      ">
+        <div style="
+          position: absolute;
+          width: 100%;
+          height: 100%;
+          border-radius: 50%;
+          background: rgba(56, 189, 248, 0.35);
+          animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+          border: 1.5px solid #38BDF8;
+        "></div>
+        <div style="
+          width: 16px;
+          height: 16px;
+          border-radius: 50%;
+          background: #0284C7;
+          border: 2.5px solid #ffffff;
+          box-shadow: 0 0 12px #38BDF8;
+        "></div>
+      </div>
+    `,
+    iconSize: [32, 32],
+    iconAnchor: [16, 16],
+  });
+};
+
+// Custom DivIcon for Green Corridor Traffic Signals
+const createSignalIcon = (state = 'GREEN_PREEMPTED') => {
+  const isGreen = state === 'GREEN_PREEMPTED';
+  const color = isGreen ? '#10B981' : '#EF4444';
+  const glow = isGreen ? '0 0 10px #10B981' : '0 0 10px #EF4444';
+  return L.divIcon({
+    className: 'citytrack-signal-marker',
+    html: `
+      <div style="
+        background: #0F172A;
+        border: 1.5px solid ${color};
+        box-shadow: ${glow};
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+      ">
+        ${isGreen ? '🟢' : '🔴'}
+      </div>
+    `,
+    iconSize: [26, 26],
+    iconAnchor: [13, 13],
+  });
+};
 
 // Custom DivIcon generator for numbered route checkpoints with tactical cyber styling
 const createCheckpointIcon = (step, isFirst, isLast, isActive) => {
@@ -191,6 +303,13 @@ export default function MapView({
   vipRoutes = [],
   startPoint = null,
   destPoint = null,
+  ambulanceLivePosition = null,
+  ambulanceHeading = 0,
+  liveLocationCoords = null,
+  liveLocationAccuracy = null,
+  trafficSignals = [],
+  followVehicle = false,
+  activeStep = null,
   pins = null,
   waypoints = null,
   cameras = null,
@@ -480,7 +599,12 @@ export default function MapView({
           maxZoom={activeTile.maxZoom || 19}
         />
 
-        <MapBoundsController route={route} activeCoords={activeCoords} />
+        <MapBoundsController 
+          route={route || recommendedRoute?.coordinates} 
+          activeCoords={activeCoords} 
+          ambulanceLivePosition={ambulanceLivePosition} 
+          followVehicle={followVehicle} 
+        />
         {onMapClick && <MapClickHandler onMapClick={onMapClick} />}
 
         {/* 1. Master City Places Directory (Hospitals, Transit, Govt, Junctions) */}
@@ -502,30 +626,11 @@ export default function MapView({
                   </div>
                 </div>
 
-                <div style={{ margin: '6px 0', fontSize: 11, color: '#334155' }}>
-                  <b>📍 Address:</b> {place.address}
+                <div style={{ color: '#475569', fontSize: 11, margin: '4px 0 8px 0', lineHeight: 1.3 }}>
+                  {place.detail}
                 </div>
 
-                {place.emergencyContact && (
-                  <div style={{ fontSize: 11, color: '#059669', marginBottom: 4 }}>
-                    <b>📞 Helpline:</b> {place.emergencyContact}
-                  </div>
-                )}
-
-                {place.bedsAvailable !== undefined && (
-                  <div style={{ fontSize: 11, color: '#2563eb', marginBottom: 6 }}>
-                    <b>🛏️ ICU & Trauma Beds Available:</b> {place.bedsAvailable}
-                  </div>
-                )}
-
-                {place.detail && (
-                  <div style={{ fontSize: 11, color: '#64748B', fontStyle: 'italic', marginBottom: 6 }}>
-                    {place.detail}
-                  </div>
-                )}
-
-                {/* Quick Action Buttons for Ambulance & Routing */}
-                <div style={{ display: 'flex', gap: 6, marginTop: 8, paddingTop: 6, borderTop: '1px solid #E2E8F0' }}>
+                <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
                   {onSelectPlaceAsStart && (
                     <button
                       type="button"
@@ -570,51 +675,39 @@ export default function MapView({
           </Marker>
         ))}
 
-        {/* 2. General Camera Pins */}
-        {generalPins.map((pin, i) => (
+        {/* 1.1 Camera Surveillance Nodes */}
+        {generalPins.map((pin) => (
           <CircleMarker
-            key={`cam-pin-${pin.id || i}`}
+            key={`cam-pin-${pin.id}`}
             center={pin.coords}
+            radius={7}
             pathOptions={{
               color: '#ffffff',
-              fillColor: pin.color || '#00f0ff',
+              fillColor: pin.color,
               fillOpacity: 0.9,
               weight: 2,
             }}
-            radius={pin.radius || 6}
           >
             <Popup>
-              <div style={{ fontFamily: 'monospace', fontSize: '11px', color: '#0f172a', minWidth: '220px', padding: '2px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid #e2e8f0', paddingBottom: '4px', marginBottom: '6px' }}>
-                  <b style={{ color: '#0f172a', fontSize: '12px' }}>{pin.name}</b>
+              <div style={{ color: '#0F172A', fontSize: 12, minWidth: 200 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                  <b style={{ color: '#0F172A', fontSize: 13 }}>{pin.name}</b>
                   <span style={{ 
-                    fontSize: '9px', 
-                    fontWeight: '700', 
+                    background: pin.status === 'Online' ? '#10b981' : '#ef4444', 
+                    color: '#fff', 
                     padding: '1px 5px', 
-                    borderRadius: '3px',
-                    background: pin.status === 'Online' ? '#dcfce7' : '#fee2e2',
-                    color: pin.status === 'Online' ? '#166534' : '#991b1b'
+                    borderRadius: 3, 
+                    fontSize: 9, 
+                    fontWeight: 700 
                   }}>
-                    {pin.status?.toUpperCase() || 'ONLINE'}
+                    {pin.status}
                   </span>
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                  {pin.detail && <div style={{ fontSize: 11, marginBottom: 2 }}>{pin.detail}</div>}
-                  {pin.department && (
-                    <div style={{ color: '#475569' }}>
-                      <strong style={{ color: '#1e293b' }}>DEPT:</strong> {pin.department}
-                    </div>
-                  )}
-                  {pin.cameraType && (
-                    <div style={{ color: '#475569' }}>
-                      <strong style={{ color: '#1e293b' }}>TYPE:</strong> {pin.cameraType} {pin.resolution ? `(${pin.resolution})` : ''}
-                    </div>
-                  )}
-                  {pin.vmsVendor && (
-                    <div style={{ color: '#475569' }}>
-                      <strong style={{ color: '#1e293b' }}>VMS:</strong> {pin.vmsVendor} {pin.storageRetentionDays ? `• ${pin.storageRetentionDays}d Retention` : ''}
-                    </div>
-                  )}
+                <div style={{ color: '#64748B', fontSize: 11, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  <div><b>Type:</b> {pin.cameraType} ({pin.resolution})</div>
+                  <div><b>Department:</b> {pin.department}</div>
+                  <div><b>VMS System:</b> {pin.vmsVendor}</div>
+                  <div><b>Traffic Condition:</b> <b style={{ color: pin.color }}>{pin.condition}</b></div>
                   {pin.rtspUrl && (
                     <div style={{ 
                       background: '#f1f5f9', 
@@ -698,6 +791,42 @@ export default function MapView({
           </>
         )}
 
+        {/* 4.1 Green Corridor Preempted Traffic Signals */}
+        {trafficSignals && trafficSignals.map((sig, sIdx) => (
+          <Marker
+            key={`signal-${sig.id || sIdx}`}
+            position={sig.coords}
+            icon={createSignalIcon(sig.preemptionState)}
+          >
+            <Popup>
+              <div style={{ color: '#0F172A', fontSize: 12 }}>
+                <b style={{ color: '#059669' }}>🚦 {sig.name}</b>
+                <div style={{ fontSize: 11, marginTop: 2 }}>
+                  Status: <b style={{ color: '#10B981' }}>{sig.preemptionState === 'GREEN_PREEMPTED' ? 'Green Corridor Preempted' : 'Normal Cycle'}</b>
+                </div>
+                <div style={{ fontSize: 10, color: '#64748B', marginTop: 2 }}>
+                  {sig.overrideStatus || 'Emergency Preemption Active'}
+                </div>
+              </div>
+            </Popup>
+          </Marker>
+        ))}
+
+        {/* 4.2 Active Step Maneuver Highlight Marker */}
+        {activeStep && activeStep.coords && (
+          <CircleMarker
+            center={activeStep.coords}
+            radius={14}
+            pathOptions={{ color: '#F59E0B', fillColor: '#F59E0B', fillOpacity: 0.35, weight: 2.5 }}
+          >
+            <Tooltip direction="top" offset={[0, -14]} permanent>
+              <span style={{ fontSize: 10, fontWeight: 700, color: '#B45309', background: '#FEF3C7', padding: '2px 6px', borderRadius: 4 }}>
+                Next: {activeStep.instruction}
+              </span>
+            </Tooltip>
+          </CircleMarker>
+        )}
+
         {/* 5. Start / Origin Point (Ambulance Pickup) */}
         {startPoint && startPoint.coords && (
           <CircleMarker
@@ -728,6 +857,37 @@ export default function MapView({
               </div>
             </Popup>
           </CircleMarker>
+        )}
+
+        {/* 6.1 User Live GPS Device Location Marker */}
+        {liveLocationCoords && (
+          <>
+            {liveLocationAccuracy && liveLocationAccuracy > 0 && (
+              <CircleMarker
+                center={liveLocationCoords}
+                radius={Math.min(30, Math.max(12, liveLocationAccuracy / 4))}
+                pathOptions={{ color: '#38BDF8', fillColor: '#38BDF8', fillOpacity: 0.15, weight: 1 }}
+              />
+            )}
+            <Marker position={liveLocationCoords} icon={createLiveLocationIcon()}>
+              <Tooltip direction="top" offset={[0, -14]} permanent>
+                <span style={{ fontSize: 10, fontWeight: 700, color: '#0284C7', background: '#E0F2FE', padding: '1px 5px', borderRadius: 3 }}>
+                  📍 Live Location
+                </span>
+              </Tooltip>
+            </Marker>
+          </>
+        )}
+
+        {/* 6.2 Real-time Animated Ambulance Vehicle Marker */}
+        {ambulanceLivePosition && (
+          <Marker position={ambulanceLivePosition} icon={createAmbulanceIcon(ambulanceHeading)}>
+            <Tooltip direction="top" offset={[0, -24]} permanent>
+              <span style={{ fontSize: 11, fontWeight: 700, color: '#10B981', background: '#022C22', padding: '3px 8px', borderRadius: 4, border: '1px solid #10B981', boxShadow: '0 2px 10px rgba(0,0,0,0.5)' }}>
+                🚑 AMBULANCE EN ROUTE (Green Wave Active)
+              </span>
+            </Tooltip>
+          </Marker>
         )}
 
         {/* 7. Single Legacy Route */}

@@ -18,7 +18,7 @@ import { Analytics } from './models/Analytics.js';
 import { VIPMovement } from './models/VIPMovement.js';
 import { MissingPerson } from './models/MissingPerson.js';
 import { hashPassword, verifyPassword, generateToken, verifyToken } from './auth.js';
-import { calculateAmbulanceRouting } from './routing.js';
+import { calculateAmbulanceRouting, getNearestHospitals, CITY_EMERGENCY_HOSPITALS } from './routing.js';
 import { store } from './store.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -662,6 +662,23 @@ app.post('/api/ambulance/route', async (req, res) => {
       error: 'Unable to calculate ambulance route. Please try again.',
       details: err.message,
     });
+  }
+});
+
+// ----------------------------------------------------
+// Emergency Hospitals Directory & Nearest Ranker Endpoint
+// ----------------------------------------------------
+app.get('/api/ambulance/nearest-hospitals', (req, res) => {
+  try {
+    const { lat, lng } = req.query;
+    if (lat && lng) {
+      const hospitals = getNearestHospitals(lat, lng);
+      return res.json({ success: true, hospitals });
+    }
+    return res.json({ success: true, hospitals: CITY_EMERGENCY_HOSPITALS });
+  } catch (err) {
+    console.error('Error fetching nearest hospitals:', err);
+    res.status(500).json({ success: false, error: 'Failed to fetch emergency hospitals' });
   }
 });
 
