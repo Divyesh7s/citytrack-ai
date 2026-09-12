@@ -1,7 +1,7 @@
 import React from 'react';
 import { 
   Shield, LayoutDashboard, Video, Car, 
-  BarChart3, Bell, Network, FileText, Settings, LogOut,
+  BarChart3, Bell, Network, FileText, LogOut,
   Navigation, ShieldAlert, Users
 } from 'lucide-react';
 
@@ -17,7 +17,6 @@ export default function Sidebar({ activeView, setActiveView, onLogout }) {
     { id: 'alerts', label: 'Alerts', icon: Bell },
     { id: 'network', label: 'Camera Network', icon: Network },
     { id: 'reports', label: 'Reports', icon: FileText },
-    { id: 'settings', label: 'System Settings', icon: Settings },
   ];
 
   return (

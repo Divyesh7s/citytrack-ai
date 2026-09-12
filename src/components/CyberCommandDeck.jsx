@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { 
   Shield, LayoutDashboard, Video, Car, BarChart3, Bell, 
-  Network, FileText, Settings, LogOut, Terminal, Volume2, 
+  Network, FileText, LogOut, Terminal, Volume2, 
   VolumeX, Search, Radio, Wifi, Zap, Activity, Users,
   Navigation, ShieldAlert
 } from 'lucide-react';
@@ -53,7 +53,6 @@ export default function CyberCommandDeck({ activeView, setActiveView, onLogout, 
     { id: 'alerts', code: '08', label: 'BREACH ALERTS', icon: Bell, badge: '4' },
     { id: 'network', code: '09', label: 'CCTV REGISTRY', icon: Network },
     { id: 'reports', code: '10', label: 'INTEL LOGS', icon: FileText },
-    { id: 'settings', code: '11', label: 'SYS CONFIG', icon: Settings },
   ];
 
   const handleNavClick = (id) => {

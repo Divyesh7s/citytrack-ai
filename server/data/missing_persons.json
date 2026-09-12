@@ -146,6 +146,24 @@
       {
         "cameraId": "C-02",
         "cameraName": "C-02 Prahladnagar",
+        "location": "Prahladnagar",
+        "confidence": 0.96,
+        "timestamp": "Today 03:00 PM",
+        "cctvCropUrl": "https://images.unsplash.com/photo-1544717305-2782549b5136?w=200&q=80",
+        "status": "CONFIRMED SIGHTING"
+      },
+      {
+        "cameraId": "C-02",
+        "cameraName": "C-02 Prahladnagar",
+        "location": "Prahladnagar",
+        "confidence": 0.96,
+        "timestamp": "Today 04:35 PM",
+        "cctvCropUrl": "https://images.unsplash.com/photo-1544717305-2782549b5136?w=200&q=80",
+        "status": "CONFIRMED SIGHTING"
+      },
+      {
+        "cameraId": "C-02",
+        "cameraName": "C-02 Prahladnagar",
         "location": "Prahladnagar Crossroad",
         "confidence": 0.91,
         "timestamp": "Today 10:45 AM",

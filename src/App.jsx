@@ -11,7 +11,6 @@ import AmbulanceRoutePlannerView from './views/AmbulanceRoutePlannerView';
 import AuthView from './views/AuthView';
 import ReportsView from './views/ReportsView';
 import MissingPersonsView from './views/MissingPersonsView';
-import SettingsView from './views/SettingsView';
 import { getStoredUser, getStoredToken, fetchCurrentUser, logoutUser } from './services/api';
 
 export default function App() {
@@ -52,7 +51,6 @@ export default function App() {
       case 'network': return <CameraNetworkView />;
       case 'reports': return <ReportsView />;
       case 'missing': return <MissingPersonsView />;
-      case 'settings': return <SettingsView />;
       default: return <DashboardView onNavigate={(view) => setActiveView(view)} />;
     }
   };

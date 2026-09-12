@@ -40,6 +40,14 @@ const GUJARAT_DEPTS = [
   'Smart City SPV'
 ];
 
+const QUICK_PRESETS = [
+  { label: 'SG Highway', lat: '23.0338', lng: '72.5074', zone: 'SG Highway Corridor' },
+  { label: 'Ashram Road', lat: '23.0373', lng: '72.5714', zone: 'Riverfront Central' },
+  { label: 'Kalupur Hub', lat: '23.0270', lng: '72.6012', zone: 'East Railway Hub' },
+  { label: 'Prahladnagar', lat: '23.0125', lng: '72.5110', zone: 'South-West Zone' },
+  { label: 'GIFT City', lat: '23.1610', lng: '72.6840', zone: 'Gandhinagar / GIFT' },
+];
+
 export default function CameraNetworkView() {
   const [cameraData, setCameraData] = useState({
     stats: { total: 0, online: 0, offline: 0 },
@@ -72,6 +80,8 @@ export default function CameraNetworkView() {
     storageRetentionDays: '30',
     rtspUrl: '',
   });
+  const [singleSubmitting, setSingleSubmitting] = useState(false);
+  const [singleError, setSingleError] = useState('');
 
   // Bulk CSV Paste State
   const [bulkCsvText, setBulkCsvText] = useState('');
@@ -126,6 +136,8 @@ export default function CameraNetworkView() {
   // Handle Single Camera Onboarding
   const handleSingleSubmit = async (e) => {
     e.preventDefault();
+    setSingleSubmitting(true);
+    setSingleError('');
     playCyberBeep(1200, 'sine', 0.06);
     try {
       const lat = parseFloat(singleForm.lat) || 23.0338;
@@ -165,9 +177,13 @@ export default function CameraNetworkView() {
         });
         await loadData();
         setTimeout(() => setActionSuccess(''), 4000);
+      } else {
+        setSingleError(res.message || 'Onboarding failed. Please verify camera attributes.');
       }
     } catch (err) {
-      alert(`Onboarding failed: ${err.message}`);
+      setSingleError(`Onboarding failed: ${err.message || 'Network communication error'}`);
+    } finally {
+      setSingleSubmitting(false);
     }
   };
 
@@ -783,15 +799,32 @@ export default function CameraNetworkView() {
       {/* MODAL 1: SINGLE CAMERA MANUAL ONBOARDING                    */}
       {/* ============================================================ */}
       {showOnboardModal && (
-        <div className="modal-overlay">
-          <div className="modal-content" style={{ maxWidth: '600px', width: '90%', padding: '24px' }}>
+        <div
+          className="modal-overlay"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !singleSubmitting) setShowOnboardModal(false);
+          }}
+        >
+          <div
+            className="modal-content"
+            style={{
+              maxWidth: '640px',
+              width: '92%',
+              maxHeight: '90vh',
+              overflowY: 'auto',
+              padding: '24px',
+              background: 'rgba(7, 12, 24, 0.95)',
+              border: '1px solid var(--cyber-cyan)',
+              boxShadow: '0 0 30px rgba(0, 240, 255, 0.2)'
+            }}
+          >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <div style={{ background: 'rgba(0, 240, 255, 0.15)', color: 'var(--cyber-cyan)', padding: '6px', borderRadius: '4px' }}>
                   <Plus size={20} />
                 </div>
                 <div>
-                  <h3 className="cyber-mono" style={{ margin: 0, fontSize: '14px', color: '#ffffff' }}>
+                  <h3 className="cyber-mono" style={{ margin: 0, fontSize: '14px', color: '#ffffff', letterSpacing: '1px' }}>
                     ONBOARD NEW SURVEILLANCE CAMERA
                   </h3>
                   <p className="cyber-mono" style={{ margin: '2px 0 0 0', fontSize: '11px', color: 'var(--text-muted)' }}>
@@ -800,12 +833,34 @@ export default function CameraNetworkView() {
                 </div>
               </div>
               <button
-                onClick={() => setShowOnboardModal(false)}
+                type="button"
+                onClick={() => !singleSubmitting && setShowOnboardModal(false)}
                 style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: '16px' }}
               >
                 ✕
               </button>
             </div>
+
+            {singleError && (
+              <div
+                style={{
+                  background: 'rgba(255, 0, 85, 0.12)',
+                  border: '1px solid var(--cyber-red, #ff0055)',
+                  borderRadius: '4px',
+                  padding: '10px 14px',
+                  marginBottom: '14px',
+                  color: '#ff4d79',
+                  fontSize: '12px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  fontFamily: 'monospace'
+                }}
+              >
+                <AlertTriangle size={16} />
+                <span>{singleError}</span>
+              </div>
+            )}
 
             <form onSubmit={handleSingleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
@@ -842,7 +897,7 @@ export default function CameraNetworkView() {
                     GOVERNMENT DEPARTMENT
                   </label>
                   <select
-                    className="custom-input"
+                    className="custom-select"
                     value={singleForm.department}
                     onChange={(e) => setSingleForm({ ...singleForm, department: e.target.value })}
                     style={{ background: '#030712' }}
@@ -857,7 +912,7 @@ export default function CameraNetworkView() {
                     CAMERA HARDWARE TYPE
                   </label>
                   <select
-                    className="custom-input"
+                    className="custom-select"
                     value={singleForm.cameraType}
                     onChange={(e) => setSingleForm({ ...singleForm, cameraType: e.target.value })}
                     style={{ background: '#030712' }}
@@ -876,7 +931,7 @@ export default function CameraNetworkView() {
                     VMS VENDOR / PLATFORM
                   </label>
                   <select
-                    className="custom-input"
+                    className="custom-select"
                     value={singleForm.vmsVendor}
                     onChange={(e) => setSingleForm({ ...singleForm, vmsVendor: e.target.value })}
                     style={{ background: '#030712' }}
@@ -893,7 +948,7 @@ export default function CameraNetworkView() {
                     STORAGE RETENTION TIER
                   </label>
                   <select
-                    className="custom-input"
+                    className="custom-select"
                     value={singleForm.storageRetentionDays}
                     onChange={(e) => setSingleForm({ ...singleForm, storageRetentionDays: e.target.value })}
                     style={{ background: '#030712' }}
@@ -902,6 +957,36 @@ export default function CameraNetworkView() {
                     <option value="15">15 Days (Standard)</option>
                     <option value="30">30 Days (Statutory Police Norm)</option>
                     <option value="90">90 Days (Critical Infrastructure)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                <div>
+                  <label className="cyber-mono" style={{ fontSize: '11px', color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>
+                    POLICE JURISDICTION / ZONE
+                  </label>
+                  <input
+                    type="text"
+                    className="custom-input"
+                    placeholder="e.g. Ahmedabad West"
+                    value={singleForm.zone}
+                    onChange={(e) => setSingleForm({ ...singleForm, zone: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className="cyber-mono" style={{ fontSize: '11px', color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>
+                    INITIAL STATUS
+                  </label>
+                  <select
+                    className="custom-select"
+                    value={singleForm.status}
+                    onChange={(e) => setSingleForm({ ...singleForm, status: e.target.value })}
+                    style={{ background: '#030712' }}
+                  >
+                    <option value="Online">Online (Operational)</option>
+                    <option value="Offline">Offline (Standby)</option>
+                    <option value="Maintenance">Maintenance Required</option>
                   </select>
                 </div>
               </div>
@@ -933,6 +1018,55 @@ export default function CameraNetworkView() {
                 </div>
               </div>
 
+              {/* Quick Coordinate Presets */}
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+                  <MapPin size={12} style={{ color: 'var(--cyber-cyan)' }} />
+                  <span className="cyber-mono" style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
+                    QUICK LOCATION PRESETS (GUJARAT REGION):
+                  </span>
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  {QUICK_PRESETS.map((p) => (
+                    <button
+                      key={p.label}
+                      type="button"
+                      onClick={() => {
+                        playCyberBeep(800, 'sine', 0.04);
+                        setSingleForm((prev) => ({
+                          ...prev,
+                          lat: p.lat,
+                          lng: p.lng,
+                          zone: p.zone,
+                          name: prev.name ? prev.name : `${p.label} Junction Cam`
+                        }));
+                      }}
+                      style={{
+                        background: 'rgba(0, 240, 255, 0.07)',
+                        border: '1px solid rgba(0, 240, 255, 0.25)',
+                        color: 'var(--cyber-cyan)',
+                        padding: '4px 10px',
+                        borderRadius: '3px',
+                        fontSize: '11px',
+                        cursor: 'pointer',
+                        fontFamily: 'monospace',
+                        transition: 'all 0.15s ease'
+                      }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.background = 'rgba(0, 240, 255, 0.2)';
+                        e.currentTarget.style.borderColor = 'var(--cyber-cyan)';
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.background = 'rgba(0, 240, 255, 0.07)';
+                        e.currentTarget.style.borderColor = 'rgba(0, 240, 255, 0.25)';
+                      }}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div>
                 <label className="cyber-mono" style={{ fontSize: '11px', color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>
                   RTSP VIDEO FEED URL (OPTIONAL)
@@ -944,11 +1078,15 @@ export default function CameraNetworkView() {
                   value={singleForm.rtspUrl}
                   onChange={(e) => setSingleForm({ ...singleForm, rtspUrl: e.target.value })}
                 />
+                <span className="cyber-mono" style={{ display: 'block', fontSize: '10px', color: 'var(--text-muted)', marginTop: 4 }}>
+                  Leave blank to auto-generate simulated high-resolution CCTV test pattern.
+                </span>
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 10 }}>
                 <button
                   type="button"
+                  disabled={singleSubmitting}
                   onClick={() => setShowOnboardModal(false)}
                   className="btn-secondary"
                   style={{ padding: '8px 16px' }}
@@ -957,10 +1095,19 @@ export default function CameraNetworkView() {
                 </button>
                 <button
                   type="submit"
+                  disabled={singleSubmitting}
                   className="btn-primary"
-                  style={{ padding: '8px 20px', display: 'flex', alignItems: 'center', gap: 6 }}
+                  style={{
+                    padding: '8px 20px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    opacity: singleSubmitting ? 0.7 : 1,
+                    cursor: singleSubmitting ? 'not-allowed' : 'pointer'
+                  }}
                 >
-                  <CheckCircle2 size={16} /> REGISTER CAMERA
+                  {singleSubmitting ? <RefreshCw size={16} className="spin" /> : <CheckCircle2 size={16} />}
+                  {singleSubmitting ? 'REGISTERING...' : 'REGISTER CAMERA'}
                 </button>
               </div>
             </form>
@@ -972,8 +1119,25 @@ export default function CameraNetworkView() {
       {/* MODAL 2: BULK CSV ONBOARDING & 50-CAMERA EVALUATION LOADER   */}
       {/* ============================================================ */}
       {showBulkModal && (
-        <div className="modal-overlay">
-          <div className="modal-content" style={{ maxWidth: '720px', width: '92%', padding: '24px' }}>
+        <div
+          className="modal-overlay"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !bulkImporting) setShowBulkModal(false);
+          }}
+        >
+          <div
+            className="modal-content"
+            style={{
+              maxWidth: '720px',
+              width: '92%',
+              maxHeight: '90vh',
+              overflowY: 'auto',
+              padding: '24px',
+              background: 'rgba(7, 12, 24, 0.95)',
+              border: '1px solid var(--cyber-green, #00ff66)',
+              boxShadow: '0 0 30px rgba(0, 255, 102, 0.15)'
+            }}
+          >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <div style={{ background: 'rgba(0, 255, 102, 0.15)', color: 'var(--cyber-green)', padding: '6px', borderRadius: '4px' }}>
@@ -1098,7 +1262,12 @@ export default function CameraNetworkView() {
       {/* MODAL 3: COVERAGE GAP ANALYSIS & VULNERABILITY REPORT       */}
       {/* ============================================================ */}
       {showGapModal && gapAnalysis && (
-        <div className="modal-overlay">
+        <div
+          className="modal-overlay"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowGapModal(false);
+          }}
+        >
           <div className="modal-content" style={{ maxWidth: '820px', width: '92%', maxHeight: '90vh', overflowY: 'auto', padding: '24px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
