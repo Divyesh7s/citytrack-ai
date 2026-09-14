@@ -33,6 +33,9 @@ import cv2
 import numpy as np
 import yaml
 
+# Force FFmpeg to use TCP for RTSP streams (prevents UDP packet loss across firewalls/NAT)
+os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;tcp"
+
 # Add parent to path for relative imports when running as script
 sys.path.insert(0, str(Path(__file__).parents[1]))
 
@@ -133,16 +136,17 @@ class MultiCameraSource:
 
     def _open_all(self) -> None:
         for cam_id, path in self.sources.items():
-            if os.path.exists(path):
-                cap = cv2.VideoCapture(path)
+            is_stream = str(path).startswith(('rtsp://', 'http://', 'https://'))
+            if is_stream or os.path.exists(path):
+                cap = cv2.VideoCapture(path, cv2.CAP_FFMPEG if is_stream else cv2.CAP_ANY)
                 if cap.isOpened():
                     self._caps[cam_id] = cap
-                    log.info(f"[Demo] Opened {cam_id} → {path}")
+                    log.info(f"[Demo] Opened {cam_id} → {path} (TCP stream)" if is_stream else f"[Demo] Opened {cam_id} → {path}")
                 else:
                     log.warning(f"[Demo] Failed to open {path}")
                     self._caps[cam_id] = None
             else:
-                log.warning(f"[Demo] Video not found: {path}. Generating synthetic frames.")
+                log.warning(f"[Demo] Video/stream not found: {path}. Generating synthetic frames.")
                 self._caps[cam_id] = None
 
     def _read_frame(self, cam_id: str) -> Optional[np.ndarray]:

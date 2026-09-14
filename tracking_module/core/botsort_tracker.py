@@ -119,32 +119,48 @@ class BotSortTracker:
         self.tracked_tracks: list = []
         self.lost_tracks: list = []
         self.removed_tracks: list = []
+        self._last_pts: Optional[float] = None
 
         if cmc_method == "sparseOptFlow":
             self.cmc = SparseOptFlowCMC()
         else:
             self.cmc = None
 
-        self.frame_count: int = 0
+        self.frame_count = 0
 
     def update(self, detections: list, frame=None, timestamp=None) -> list:
         """
         Main update step. Call once per frame.
         Returns list of confirmed Track objects.
 
-        When ByteSort mode is enabled, detections are split into high-confidence
-        and low-confidence groups and the low-confidence group is associated after
-        the high-confidence pass, following the ByteTrack style association.
+        Drives timing from PTS timestamp when available, scaling Kalman filter
+        steps by actual elapsed PTS delta rather than arrival time.
         """
         self.frame_count += 1
-        ts = timestamp or time.time()
+        ts = timestamp if timestamp is not None else time.time()
+
+        # Compute PTS delta for Kalman prediction
+        dt = 1.0
+        if timestamp is not None and isinstance(timestamp, (int, float)):
+            if self._last_pts is not None:
+                pts_delta = timestamp - self._last_pts
+                # DO — Expect a scene discontinuity / stream loop
+                if pts_delta < -1.0:
+                    # Stream looped back to start! Reset tracks on scene cut
+                    self.tracked_tracks.clear()
+                    self.lost_tracks.clear()
+                    dt = 1.0
+                elif 0.0 < pts_delta < 5.0:
+                    # Normalize dt assuming standard frame interval ~ 1/frame_rate
+                    dt = max(0.1, min(4.0, pts_delta * self.frame_rate))
+            self._last_pts = timestamp
 
         high_dets, low_dets = self._split_detections(detections)
 
         all_tracks = self.tracked_tracks + self.lost_tracks
         for t in all_tracks:
             if t._kf is not None:
-                pred_bbox = t._kf.predict()
+                pred_bbox = t._kf.predict(dt=dt)
                 t.bbox = pred_bbox
                 t.age += 1
 

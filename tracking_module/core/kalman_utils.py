@@ -97,17 +97,25 @@ class KalmanBoxTracker:
 
     # ------------------------------------------------------------------ #
 
-    def predict(self) -> np.ndarray:
-        """Advance state one step. Returns predicted bbox [x1,y1,x2,y2]."""
+    def predict(self, dt: float = 1.0) -> np.ndarray:
+        """Advance state one step with elapsed PTS delta dt. Returns predicted bbox [x1,y1,x2,y2]."""
         # Zero-out velocity for aspect ratio if it would flip sign
         if self.x[6] + self.x[2] <= 0:
             self.x[6] = 0
 
+        # Scale state transition by actual PTS delta dt rather than assuming constant arrival time
+        if dt != 1.0 and dt > 0:
+            F = np.eye(8, dtype=np.float32)
+            for i in range(4):
+                F[i, i + 4] = float(dt)
+        else:
+            F = _F
+
         # State prediction: x = F·x
-        self.x = _F @ self.x
+        self.x = F @ self.x
 
         # Covariance prediction: P = F·P·Fᵀ + Q
-        self.P = _F @ self.P @ _F.T + self.Q
+        self.P = F @ self.P @ F.T + self.Q
 
         self.age += 1
         if self.time_since_update > 0:

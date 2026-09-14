@@ -21,6 +21,9 @@ from typing import Generator, Optional
 import cv2
 import numpy as np
 
+# Force FFmpeg to use TCP for RTSP streams (prevents UDP packet drop/corruption over NAT/firewalls)
+os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;tcp"
+
 from .detector import VehiclePlateDetector
 from .models import DetectionResult, VehicleDetection, PlateDetection
 from .ocr_engine import PlateOCR
@@ -262,65 +265,109 @@ class ANPRPipeline:
         Yields:
             List of DetectionResult per processed frame.
         """
-        if not os.path.exists(video_path):
+        is_stream = str(video_path).startswith(('rtsp://', 'http://', 'https://'))
+        if not is_stream and not os.path.exists(video_path):
             raise FileNotFoundError(f"Video file not found: {video_path}")
 
-        cap = cv2.VideoCapture(video_path)
-        if not cap.isOpened():
-            raise RuntimeError(f"Failed to open video: {video_path}")
-
-        fps = cap.get(cv2.CAP_PROP_FPS)
-        total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
         logger.info(
-            f"Processing video: {video_path} "
-            f"({total_frames} frames, {fps:.1f} FPS, skip={frame_skip})"
+            f"Initiating {'live stream' if is_stream else 'video file'} capture: {video_path} "
+            f"(TCP forced, skip={frame_skip})"
         )
 
         frame_count = 0
         processed_count = 0
+        last_pts_msec = None
+        backoff_sec = 2.0
+        max_backoff_sec = 30.0
 
-        try:
-            while True:
-                ret, frame = cap.read()
-                if not ret:
-                    break
-
-                frame_count += 1
-
-                # Skip frames
-                if frame_count % frame_skip != 0:
-                    continue
-
-                # Calculate timestamp from frame position
-                if fps > 0:
-                    seconds = frame_count / fps
-                    timestamp = datetime.now(timezone.utc).isoformat()
-                else:
-                    timestamp = datetime.now(timezone.utc).isoformat()
-
-                # Process the frame
-                results = self.process_frame(frame, camera_id, timestamp)
-
-                processed_count += 1
-                if results:
-                    logger.info(
-                        f"Frame {frame_count}/{total_frames}: "
-                        f"{len(results)} plates detected"
+        while True:
+            # Open capture with TCP transport for RTSP
+            cap = cv2.VideoCapture(video_path, cv2.CAP_FFMPEG if is_stream else cv2.CAP_ANY)
+            if not cap.isOpened():
+                if is_stream:
+                    logger.warning(
+                        f"Stream connection failed ({video_path}). Reconnecting with backoff in {backoff_sec:.1f}s..."
                     )
+                    time.sleep(backoff_sec)
+                    backoff_sec = min(backoff_sec * 1.5, max_backoff_sec)
+                    continue
+                else:
+                    raise RuntimeError(f"Failed to open video: {video_path}")
 
-                yield results
+            # Connection established - reset backoff
+            backoff_sec = 2.0
+            consecutive_read_failures = 0
 
-                # Check max frames limit
-                if max_frames and processed_count >= max_frames:
-                    logger.info(f"Reached max_frames limit ({max_frames})")
-                    break
+            try:
+                while True:
+                    ret, frame = cap.read()
+                    if not ret:
+                        if is_stream:
+                            consecutive_read_failures += 1
+                            # Tolerate initial decode warnings / GoP sync delays
+                            if consecutive_read_failures <= 15:
+                                time.sleep(0.04)
+                                continue
+                            logger.warning(f"Live feed interrupted for {camera_id}. Initiating backoff reconnect...")
+                            break
+                        else:
+                            # End of local video file reached
+                            break
 
-        finally:
-            cap.release()
-            logger.info(
-                f"Video processing complete: "
-                f"{processed_count}/{frame_count} frames processed"
-            )
+                    consecutive_read_failures = 0
+                    frame_count += 1
+
+                    # Skip frames
+                    if frame_count % frame_skip != 0:
+                        continue
+
+                    # Drive all timing from Presentation Time Stamp (PTS), never arrival wall-clock
+                    pts_msec = cap.get(cv2.CAP_PROP_POS_MSEC)
+                    if pts_msec and pts_msec > 0:
+                        # Detect scene discontinuity / stream loop point (e.g. PTS rewinds)
+                        if last_pts_msec is not None and pts_msec < (last_pts_msec - 1000.0):
+                            logger.info(
+                                f"Scene discontinuity / loop cut detected on {camera_id} "
+                                f"(PTS jumped from {last_pts_msec/1000.0:.2f}s to {pts_msec/1000.0:.2f}s)"
+                            )
+                        last_pts_msec = pts_msec
+                        timestamp = f"PTS+{pts_msec/1000.0:.3f}s"
+                    else:
+                        timestamp = datetime.now(timezone.utc).isoformat()
+
+                    # Process the frame
+                    results = self.process_frame(frame, camera_id, timestamp)
+
+                    processed_count += 1
+                    if results:
+                        logger.info(
+                            f"Frame {frame_count} ({timestamp}): "
+                            f"{len(results)} plates detected"
+                        )
+
+                    yield results
+
+                    # Check max frames limit
+                    if max_frames and processed_count >= max_frames:
+                        logger.info(f"Reached max_frames limit ({max_frames})")
+                        return
+
+            finally:
+                cap.release()
+
+            # For static file, exit loop once file read completes
+            if not is_stream:
+                break
+
+            # For live streams, apply backoff before reconnecting
+            logger.info(f"Reconnecting to {video_path} in {backoff_sec:.1f}s...")
+            time.sleep(backoff_sec)
+            backoff_sec = min(backoff_sec * 1.5, max_backoff_sec)
+
+        logger.info(
+            f"Video processing complete: "
+            f"{processed_count}/{frame_count} frames processed"
+        )
 
     def process_image_file(
         self,

@@ -18,6 +18,9 @@ from typing import Optional
 import cv2
 import numpy as np
 import uvicorn
+
+# Force FFmpeg to use TCP for RTSP streams (prevents UDP packet loss across firewalls/NAT)
+os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;tcp"
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -210,7 +213,8 @@ def detect_video(payload: VideoDetectionRequest):
                 continue
 
             total_frames_processed += 1
-            frame_time_sec = frame_idx / video_fps if video_fps > 0 else 0
+            pts_msec = cap.get(cv2.CAP_PROP_POS_MSEC)
+            frame_time_sec = round(pts_msec / 1000.0, 3) if pts_msec > 0 else (round(frame_idx / video_fps, 3) if video_fps > 0 else 0)
             results = pipeline.process_frame(frame, camera_id=camera_id)
 
             if results:
@@ -348,7 +352,8 @@ def scan_cctv_pool(payload: CCTVPoolScanRequest):
                     continue
 
                 processed_count += 1
-                frame_time_sec = frame_idx / fps if fps > 0 else 0
+                pts_msec = cap.get(cv2.CAP_PROP_POS_MSEC)
+                frame_time_sec = round(pts_msec / 1000.0, 3) if pts_msec > 0 else (round(frame_idx / fps, 3) if fps > 0 else 0)
                 dets = pipeline.process_frame(frame, camera_id=cam_id)
 
                 for d in dets:

@@ -20,6 +20,9 @@ import logging
 import cv2
 import numpy as np
 
+# Force FFmpeg to use TCP for RTSP streams (prevents packet loss over NAT/firewalls)
+os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;tcp"
+
 
 def setup_logging(verbose: bool = False):
     """Configure logging for the demo."""
@@ -95,35 +98,38 @@ def process_image(pipeline, image_path: str, save: bool, output_dir: str):
 
 
 def process_video(pipeline, video_path: str, save: bool, output_dir: str, frame_skip: int):
-    """Process a video file."""
-    print(f"\n🎬 Processing video: {video_path}")
+    """Process a video file or live RTSP stream."""
+    is_stream = str(video_path).startswith(('rtsp://', 'http://', 'https://'))
+    print(f"\n🎬 Processing {'live stream' if is_stream else 'video file'}: {video_path}")
+    print(f"   Transport: RTSP over TCP enforced")
     print(f"   Frame skip: every {frame_skip}th frame")
+    print(f"   Timing: Driven by Presentation Time Stamp (PTS)")
 
-    cap = cv2.VideoCapture(video_path)
-    fps = cap.get(cv2.CAP_PROP_FPS)
-    total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-    cap.release()
+    writer = None
+    if not is_stream:
+        cap = cv2.VideoCapture(video_path)
+        fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
+        total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+        w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+        h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+        cap.release()
 
-    print(f"   Total frames: {total}, FPS: {fps:.1f}")
-    print(f"   Estimated processing frames: ~{total // frame_skip}")
-    print()
+        print(f"   Total frames: {total}, Nominal FPS: {fps:.1f}")
+        print(f"   Estimated processing frames: ~{total // frame_skip}")
+        print()
+
+        if save and w > 0 and h > 0:
+            base_name = os.path.splitext(os.path.basename(video_path))[0]
+            out_path = os.path.join(output_dir, f"{base_name}_detected.mp4")
+            fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+            writer = cv2.VideoWriter(out_path, fourcc, max(1.0, fps / frame_skip), (w, h))
+    else:
+        print("   Live feed connected. Monitoring frames in real-time (Press Ctrl+C to stop)...")
+        print()
 
     all_results = []
     frame_num = 0
     total_time = 0
-
-    # Setup video writer for annotated output
-    writer = None
-    if save:
-        cap_temp = cv2.VideoCapture(video_path)
-        w = int(cap_temp.get(cv2.CAP_PROP_FRAME_WIDTH))
-        h = int(cap_temp.get(cv2.CAP_PROP_FRAME_HEIGHT))
-        cap_temp.release()
-
-        base_name = os.path.splitext(os.path.basename(video_path))[0]
-        out_path = os.path.join(output_dir, f"{base_name}_detected.mp4")
-        fourcc = cv2.VideoWriter_fourcc(*"mp4v")
-        writer = cv2.VideoWriter(out_path, fourcc, fps / frame_skip, (w, h))
 
     start = time.time()
 
